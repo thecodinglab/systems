@@ -77,10 +77,6 @@ in
             proxyPass = "http://localhost:42002";
             proxyWebsockets = true;
           };
-          locations."/german/readarr" = {
-            proxyPass = "http://localhost:42003";
-            proxyWebsockets = true;
-          };
         };
 
         "paperless.thecodinglab.ch".forceSSL = false;
@@ -189,28 +185,6 @@ in
           volumes = [ mediaVolume ];
         }
       );
-
-      makeReadarrContainer = (
-        {
-          lang,
-          port,
-          mountpoint,
-        }:
-        makeLinuxserverContainer {
-          name = "readarr-${lang}";
-          image = "readarr:develop";
-          port = {
-            src = port;
-            dst = 8787;
-          };
-          # the library stays at /books, readarr stores absolute paths for
-          # every book file
-          volumes = [
-            mediaVolume
-            "${mountpoint}:/books"
-          ];
-        }
-      );
     in
     {
       # incomplete downloads go to local NVMe (download_dir = /incomplete),
@@ -266,11 +240,6 @@ in
       sonarr-german = makeSonarrContainer {
         lang = "german";
         port = 42002;
-      };
-      readarr-german = makeReadarrContainer {
-        lang = "german";
-        port = 42003;
-        mountpoint = "${unasMediaMountpoint}/Books/German";
       };
     };
 }
