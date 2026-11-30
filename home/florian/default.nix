@@ -64,6 +64,7 @@ in
         editorMode = "vim";
         theme = "dark";
         agentPushNotifEnabled = false;
+        spinnerTipsEnabled = false;
 
         autoMemoryEnabled = false;
         env = {
