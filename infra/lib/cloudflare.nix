@@ -53,12 +53,6 @@ lib: {
 
     makeGithubAllowancePolicy = (
       { application_id, precedence }:
-      let
-        auth = {
-          email = [ "fw@florian-walter.ch" ];
-          login_method = [ lib.cloudflare.github_login_method_id ];
-        };
-      in
       {
         zone_id = lib.cloudflare.zone_id;
         inherit application_id;
@@ -67,7 +61,12 @@ lib: {
         decision = "allow";
         inherit precedence;
 
-        include = auth;
+        include = {
+          email = [ "fw@florian-walter.ch" ];
+        };
+        require = {
+          login_method = [ lib.cloudflare.github_login_method_id ];
+        };
       }
     );
   };
