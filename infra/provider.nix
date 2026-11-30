@@ -1,9 +1,18 @@
 { lib, ... }:
 {
   terraform.required_providers = {
-    incus.source = "lxc/incus";
-    cloudflare.source = "cloudflare/cloudflare";
-    sops.source = "carlpett/sops";
+    incus = {
+      source = "lxc/incus";
+      version = "1.2.1";
+    };
+    cloudflare = {
+      source = "cloudflare/cloudflare";
+      version = "5.29.0";
+    };
+    sops = {
+      source = "carlpett/sops";
+      version = "1.4.1";
+    };
   };
 
   provider = {
@@ -17,6 +26,6 @@
   };
 
   data.sops_file.secrets = {
-    source_file = toString ./secrets.yaml;
+    source_file = "${./secrets.yaml}";
   };
 }

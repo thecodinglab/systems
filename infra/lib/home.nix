@@ -1,7 +1,13 @@
 lib: {
-  home = {
-    ipv4 = "\${data.sops_file.secrets.data[\"HOME_IPV4\"]}";
-    ipv4_subnet = "\${data.sops_file.secrets.data[\"HOME_IPV4_SUBNET\"]}";
-    ipv6_subnet = "\${data.sops_file.secrets.data[\"HOME_IPV6_SUBNET\"]}";
+  home = rec {
+    # DDNS records tracking the public IPv4 of each home connection; read
+    # through the Cloudflare API on every plan/apply (data sources in
+    # infra/access.nix), so an address change needs an apply, not a commit
+    ddns_records = [
+      "public-pfu"
+      "public-win"
+    ];
+
+    ipv4_subnets = map (name: "\${data.cloudflare_dns_record.home-${name}.content}/32") ddns_records;
   };
 }

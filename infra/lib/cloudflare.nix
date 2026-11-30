@@ -1,6 +1,7 @@
 lib: {
   cloudflare = {
     zone_id = "\${data.sops_file.secrets.data[\"CLOUDFLARE_ZONE_ID\"]}";
+    account_id = "\${data.cloudflare_zone.this.account.id}";
     api_token = "\${data.sops_file.secrets.data[\"CLOUDFLARE_API_TOKEN\"]}";
     github_login_method_id = "\${data.sops_file.secrets.data[\"GITHUB_LOGIN_METHOD_ID\"]}";
 
@@ -10,7 +11,7 @@ lib: {
 
         type = "CNAME";
         name = name;
-        value = "server.thecodinglab.ch";
+        content = "server.thecodinglab.ch";
 
         proxied = true;
         ttl = 1;
@@ -19,6 +20,8 @@ lib: {
       }
     );
 
+    # self-hosted application guarded by the reusable policies in
+    # infra/access.nix: me through GitHub from anywhere, and everyone at home
     makeDefaultApplication = (
       name: {
         zone_id = lib.cloudflare.zone_id;
@@ -26,47 +29,17 @@ lib: {
         inherit name;
         domain = "${name}.thecodinglab.ch";
         type = "self_hosted";
-      }
-    );
 
-    makeHomeBypassAccessPolicy = (
-      { application_id, precedence }:
-      let
-        auth = {
-          ip = [
-            lib.home.ipv4_subnet
-            lib.home.ipv6_subnet
-          ];
-        };
-      in
-      {
-        zone_id = lib.cloudflare.zone_id;
-        inherit application_id;
-
-        name = "allow home";
-        decision = "bypass";
-        inherit precedence;
-
-        include = auth;
-      }
-    );
-
-    makeGithubAllowancePolicy = (
-      { application_id, precedence }:
-      {
-        zone_id = lib.cloudflare.zone_id;
-        inherit application_id;
-
-        name = "allow myself from everywhere";
-        decision = "allow";
-        inherit precedence;
-
-        include = {
-          email = [ "fw@florian-walter.ch" ];
-        };
-        require = {
-          login_method = [ lib.cloudflare.github_login_method_id ];
-        };
+        policies = [
+          {
+            id = "\${cloudflare_zero_trust_access_policy.allow-github.id}";
+            precedence = 1;
+          }
+          {
+            id = "\${cloudflare_zero_trust_access_policy.bypass-home.id}";
+            precedence = 2;
+          }
+        ];
       }
     );
   };

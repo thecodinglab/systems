@@ -162,6 +162,7 @@
 
           modules = [
             ./infra/provider.nix
+            ./infra/access.nix
             ./infra/apollo.nix
             ./infra/hermes.nix
             ./infra/hestia.nix

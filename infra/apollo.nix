@@ -1,4 +1,4 @@
-{ config, lib, ... }:
+{ lib, ... }:
 {
   resource = {
     # local NVMe scratch space for SABnzbd's incomplete downloads: writing,
@@ -49,24 +49,13 @@
       ];
     };
 
-    cloudflare_record = {
+    cloudflare_dns_record = {
       media = lib.cloudflare.makeDNSRecord "media";
       requests = lib.cloudflare.makeDNSRecord "requests";
       media-tools = lib.cloudflare.makeDNSRecord "media-tools";
       paperless = lib.cloudflare.makeDNSRecord "paperless";
     };
 
-    cloudflare_access_application.media-tools = lib.cloudflare.makeDefaultApplication "media-tools";
-
-    cloudflare_access_policy = {
-      media-tools-policy-home = lib.cloudflare.makeHomeBypassAccessPolicy {
-        application_id = "\${cloudflare_access_application.media-tools.id}";
-        precedence = "2";
-      };
-      media-tools-policy-github = lib.cloudflare.makeGithubAllowancePolicy {
-        application_id = "\${cloudflare_access_application.media-tools.id}";
-        precedence = "1";
-      };
-    };
+    cloudflare_zero_trust_access_application.media-tools = lib.cloudflare.makeDefaultApplication "media-tools";
   };
 }
