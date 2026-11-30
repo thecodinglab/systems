@@ -6,8 +6,6 @@
       "wheel"
       "incus-admin"
     ];
-    initialPassword = "changeme";
-
     shell = pkgs.zsh;
 
     openssh.authorizedKeys.keys = [ keys.personal ];

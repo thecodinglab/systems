@@ -41,6 +41,13 @@
     execWheelOnly = true;
   };
 
+  # keys only: with passwordless sudo, a guessed password for nix would be root
+  services.openssh.settings = {
+    PasswordAuthentication = false;
+    KbdInteractiveAuthentication = false;
+    PermitRootLogin = "no";
+  };
+
   #######################
   # Boot                #
   #######################

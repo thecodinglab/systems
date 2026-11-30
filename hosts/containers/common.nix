@@ -21,6 +21,13 @@
     openssh.authorizedKeys.keys = [ keys.personal ];
   };
 
+  # keys only; root stays reachable by key since deploys log in as root
+  services.openssh.settings = {
+    PasswordAuthentication = false;
+    KbdInteractiveAuthentication = false;
+    PermitRootLogin = "prohibit-password";
+  };
+
   home-manager.users.root = {
     home.stateVersion = "23.11";
 
