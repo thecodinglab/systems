@@ -8,70 +8,70 @@
 {
   apple-design-skill = {
     pname = "apple-design-skill";
-    version = "91e15664896f6f27e75dcf1414d1226cb95fa167";
+    version = "ab027f02f51572fcf494cbc182dd26b888a1d2bd";
     src = fetchFromGitHub {
       owner = "dickwu";
       repo = "apple-design-skill";
-      rev = "91e15664896f6f27e75dcf1414d1226cb95fa167";
+      rev = "ab027f02f51572fcf494cbc182dd26b888a1d2bd";
       fetchSubmodules = false;
-      sha256 = "sha256-uNY1fW4cp5KiYFV4z5LMTyJftyt/5AEiJdcu6gImcwE=";
+      sha256 = "sha256-dX66VoQg1OcOeCUVjcV0jP9kGWmk2Tz6XolYxbVSHIs=";
     };
-    date = "2026-11-13";
+    date = "2026-11-27";
   };
   claude-code-aarch64-darwin = {
     pname = "claude-code-aarch64-darwin";
-    version = "2.1.329";
+    version = "2.1.332";
     src = fetchurl {
-      url = "https://downloads.claude.ai/claude-code-releases/2.1.329/darwin-arm64/claude.zst";
-      sha256 = "sha256-cC5c5EdeBEbnp6Hu8UjyUfXl5HsJArauLnsA89Qm8qI=";
+      url = "https://downloads.claude.ai/claude-code-releases/2.1.332/darwin-arm64/claude.zst";
+      sha256 = "sha256-iky9y2J5A5xVhFYqdRVKgY9iJHbI5G3h+a4cvkDBKFk=";
     };
   };
   claude-code-x86_64-linux = {
     pname = "claude-code-x86_64-linux";
-    version = "2.1.329";
+    version = "2.1.332";
     src = fetchurl {
-      url = "https://downloads.claude.ai/claude-code-releases/2.1.329/linux-x64/claude.zst";
-      sha256 = "sha256-5eUqUM+rijVzpIloRvSZSI2CKzTomkmU2LyZCq8oRsQ=";
+      url = "https://downloads.claude.ai/claude-code-releases/2.1.332/linux-x64/claude.zst";
+      sha256 = "sha256-6fU3KOCT+5vqfpx1CUts/X5qgu43ke+78iI41mlfYiA=";
     };
   };
   claude-desktop = {
     pname = "claude-desktop";
-    version = "5.11492.5";
+    version = "6.28899.6";
     src = fetchurl {
-      url = "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_5.11492.5_amd64.deb";
-      sha256 = "sha256-uWIIsgfkULdA99vjBPYHf+2A5/PTfd1UWZHE6CAVZM8=";
+      url = "https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_6.28899.6_amd64.deb";
+      sha256 = "sha256-fjgWAdhlcBSWQ9Uum4nCZXWrEvp4iqQf/dTMpbBjjPg=";
     };
   };
   codex-aarch64-darwin = {
     pname = "codex-aarch64-darwin";
-    version = "0.171.0";
+    version = "0.172.0";
     src = fetchurl {
-      url = "https://github.com/openai/codex/releases/download/rust-v0.171.0/codex-package-aarch64-apple-darwin.tar.gz";
-      sha256 = "sha256-WMiAMuxEbnKSLZEdjwN3MQLaIMFqYFnPIfZ0S85X8hA=";
+      url = "https://github.com/openai/codex/releases/download/rust-v0.172.0/codex-package-aarch64-apple-darwin.tar.gz";
+      sha256 = "sha256-CXABbUggmgnEA5E5Yp7Xm0oxxePYZOeSwENBnZj6ZGY=";
     };
   };
   codex-x86_64-linux = {
     pname = "codex-x86_64-linux";
-    version = "0.171.0";
+    version = "0.172.0";
     src = fetchurl {
-      url = "https://github.com/openai/codex/releases/download/rust-v0.171.0/codex-package-x86_64-unknown-linux-musl.tar.gz";
-      sha256 = "sha256-g5HWd1dJa/0UiT7KbL8MlplL8mJ1Zv8fAY9wYAye9rM=";
+      url = "https://github.com/openai/codex/releases/download/rust-v0.172.0/codex-package-x86_64-unknown-linux-musl.tar.gz";
+      sha256 = "sha256-Y+OwAGXtf2IWbQUi4X9mPLhmox2A0D5jNlSC7TSh2ZE=";
     };
   };
   helium = {
     pname = "helium";
-    version = "0.22.1.1";
+    version = "0.22.5.1";
     src = fetchurl {
-      url = "https://github.com/imputnet/helium-linux/releases/download/0.22.1.1/helium-0.22.1.1-x86_64_linux.tar.xz";
-      sha256 = "sha256-5BWJi1G/HEHWvX1EAnd2yZvzbZ4O50FsHYvw3lO26gw=";
+      url = "https://github.com/imputnet/helium-linux/releases/download/0.22.5.1/helium-0.22.5.1-x86_64_linux.tar.xz";
+      sha256 = "sha256-LVuh4DxNoGHemt8rcUuWerVbewF7N82TCA/bl8ADiIY=";
     };
   };
   zen-browser = {
     pname = "zen-browser";
-    version = "1.24.3b";
+    version = "1.25b";
     src = fetchTarball {
-      url = "https://github.com/zen-browser/desktop/releases/download/1.24.3b/zen.linux-x86_64.tar.xz";
-      sha256 = "sha256-Tcxs/73YNS8B1EaA4W25qlVTJEvJcLwgDoqWWs/Kt+A=";
+      url = "https://github.com/zen-browser/desktop/releases/download/1.25b/zen.linux-x86_64.tar.xz";
+      sha256 = "sha256-Pdk+x4IfMaSlCXs2bTuKWeoFbWb4IE+UMq0j4+alOjM=";
     };
   };
 }
