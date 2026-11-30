@@ -353,7 +353,18 @@ in
   # outside, the first pair ends at about the same height
   sections = [
     (section [
-      (room "mdi:sofa-outline" "Living room" [ ])
+      (room "mdi:sofa-outline" "Living room" [
+        (badge entities.livingRoomPresence { })
+        (badge "input_boolean.living_room_light_override" {
+          icon = "mdi:lightbulb-auto-outline";
+          name = "Manual light";
+          state_content = [
+            "name"
+            "state"
+          ];
+          tap_action.action = "toggle";
+        })
+      ])
       (lightTile {
         entity = lights.livingRoom;
         presets = [

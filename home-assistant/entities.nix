@@ -117,6 +117,7 @@ rec {
   };
 
   officePresence = "binary_sensor.office_presence_sensor_occupancy";
+  livingRoomPresence = "binary_sensor.living_room_presence_sensor_occupancy";
   desktop = "switch.office_desktop";
   serverRack = "switch.living_room_server_rack";
   vacuum = "vacuum.living_room_roborock";
