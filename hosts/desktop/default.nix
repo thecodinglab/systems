@@ -65,10 +65,7 @@ in
   # pick an older generation
   boot.loader.timeout = 1;
 
-  console = {
-    font = "Lat2-Terminus16";
-    useXkbConfig = true;
-  };
+  console.useXkbConfig = true;
 
   security.pam.loginLimits = [
     {

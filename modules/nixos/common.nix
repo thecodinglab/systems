@@ -44,6 +44,12 @@
       };
     };
 
+    console = lib.mkIf (!config.boot.isContainer) {
+      earlySetup = true;
+      packages = [ pkgs.spleen ];
+      font = "${pkgs.spleen}/share/consolefonts/spleen-12x24.psfu";
+    };
+
     documentation = lib.mkIf (!config.boot.isContainer) {
       enable = lib.mkDefault true;
       dev.enable = lib.mkDefault true;
