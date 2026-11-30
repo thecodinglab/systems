@@ -18,6 +18,7 @@
 
     ./ups.nix
     ./incus.nix
+    ./alerting.nix
 
     # User
     ./users/nix.nix
@@ -121,13 +122,19 @@
         {
           job_name = "node";
           static_configs = [
-            { targets = [ "localhost:${toString config.services.prometheus.exporters.node.port}" ]; }
+            {
+              targets = [ "localhost:${toString config.services.prometheus.exporters.node.port}" ];
+              labels.instance = "server";
+            }
           ];
         }
         {
           job_name = "apcupsd";
           static_configs = [
-            { targets = [ "localhost:${toString config.services.prometheus.exporters.apcupsd.port}" ]; }
+            {
+              targets = [ "localhost:${toString config.services.prometheus.exporters.apcupsd.port}" ];
+              labels.instance = "server";
+            }
           ];
         }
       ];

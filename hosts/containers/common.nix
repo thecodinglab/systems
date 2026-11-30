@@ -71,4 +71,15 @@
     };
     wantedBy = [ "timers.target" ];
   };
+
+  # scraped by the server's prometheus (hosts/server/alerting.nix), mainly for
+  # failed units and full disks
+  services.prometheus.exporters.node = {
+    enable = true;
+    enabledCollectors = [ "systemd" ];
+  };
+  # only the server may scrape it; it reaches the containers through the router
+  networking.firewall.extraCommands = ''
+    iptables -I nixos-fw -p tcp -s 192.168.1.113 --dport ${toString config.services.prometheus.exporters.node.port} -j nixos-fw-accept
+  '';
 }
