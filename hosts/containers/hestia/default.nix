@@ -1,4 +1,4 @@
-{ ... }:
+{ config, ... }:
 let
   withAutoUpdate =
     container:
@@ -29,6 +29,19 @@ in
     };
   };
 
+  # teslamate only reads the key from the environment (no _FILE variant). it
+  # encrypts the tokens in private.tokens with it, so changing the key requires
+  # re-encrypting them (decrypt with the old key, encrypt with the new one)
+  sops = {
+    secrets.teslamate_encryption_key.sopsFile = ./secrets.yaml;
+    templates."teslamate-core.env" = {
+      content = ''
+        ENCRYPTION_KEY=${config.sops.placeholder.teslamate_encryption_key}
+      '';
+      restartUnits = [ "podman-teslamate-core.service" ];
+    };
+  };
+
   virtualisation.oci-containers.containers = {
     teslamate-core = withAutoUpdate {
       hostname = "teslamate-core";
@@ -41,13 +54,8 @@ in
         "teslamate-grafana"
       ];
 
+      environmentFiles = [ config.sops.templates."teslamate-core.env".path ];
       environment = {
-        # FIXME: the current encryption key contains a '\n' character, which is
-        # currently not supported by env-files in podman (see
-        # https://github.com/containers/podman/issues/18724), also it seems to
-        # be currently not possible to rotate teslamate keys and thus, this
-        # cannot be moved to sops right now.
-        ENCRYPTION_KEY = builtins.readFile ../../../secrets/teslamate-key.txt;
         DATABASE_USER = "teslamate";
         DATABASE_PASS = "teslamate";
         DATABASE_NAME = "teslamate";

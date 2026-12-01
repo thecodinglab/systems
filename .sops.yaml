@@ -8,6 +8,7 @@ keys:
   - &darwin_macmini age19cas24pa6svtxv643ycskav8kwkurn880htnh5yj4d25a48nef4suwyanl
   - &darwin_macbookpro age1z9yyp857emw08wtpd5lx2p4zgvuuf52e4waqw5qh6luvrh3hyegqgz6lqy
   - &server_hermes age17zu2f06ux4yyr85jwp22yx22589cz49gda6p7c7d5rv4wxgg6ecqs4p2uw
+  - &server_hestia age1s5v3jf2k0d7qlqg7jqrnuzd6pptyhvg98qhut727fpc689x42a8qkyt25z
   - &nixos_server age1kmxesxpeyvywuqehgnphqwakjltcm8sru64x645a4349yudncacqg6aa8u
 
 creation_rules:
@@ -29,6 +30,12 @@ creation_rules:
         - *personal
         - *user_florian
         - *server_hermes
+  - path_regex: ^hosts/containers/hestia/secrets.yaml$
+    key_groups:
+      - age:
+        - *personal
+        - *user_florian
+        - *server_hestia
   - path_regex: ^hosts/macmini/secrets.yaml$
     key_groups:
       - age:
