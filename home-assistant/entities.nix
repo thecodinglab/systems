@@ -134,6 +134,70 @@ rec {
   serverRack = "switch.living_room_server_rack";
   vacuum = "vacuum.living_room_roborock";
 
+  # the plugs that measure what is plugged into them (see packages/energy.nix
+  # and the energy view). `device` is the device name, which the entity ids
+  # (and the names of the sensors energy.nix adds) start with
+  energyMeters =
+    map
+      (
+        meter:
+        let
+          prefix = "sensor.${meter.id}";
+        in
+        meter
+        // {
+          power = "${prefix}_power";
+          energy = "${prefix}_energy";
+          # running cost, its long-term statistics give the cost per period
+          cost = "${prefix}_energy_cost";
+          costPerYear = "${prefix}_energy_cost_per_year";
+          averagePower = "${prefix}_average_power";
+        }
+      )
+      [
+        {
+          id = "office_desktop";
+          device = "Office Desktop";
+          name = "Desktop";
+          icon = "mdi:desktop-tower-monitor";
+        }
+        {
+          id = "living_room_server_rack";
+          device = "Living Room Server Rack";
+          name = "Server rack";
+          icon = "mdi:server";
+        }
+      ];
+
+  # Stadtwerk Winterthur, KlimaSilber 2027 (Kundengruppe Basic): energy, grid
+  # and levies in Rp./kWh without VAT. Peak is Monday to Friday 07-13 and
+  # 16-20, off-peak all other times; summer is April to September. The power
+  # tariff (1.50 Fr. per kW of the month's peak) and the meter fee are for
+  # the whole flat and left out
+  electricity = {
+    plan = "KlimaSilber 2027";
+    summer = {
+      peak = 25.69;
+      offPeak = 22.10;
+    };
+    winter = {
+      peak = 27.69;
+      offPeak = 24.25;
+    };
+    # [from, to) hours of the peak tariff on weekdays
+    peakHours = [
+      [
+        7
+        13
+      ]
+      [
+        16
+        20
+      ]
+    ];
+    vat = 8.1;
+  };
+
   scripts = {
     airing = "script.airing";
     goodnight = "script.goodnight";
