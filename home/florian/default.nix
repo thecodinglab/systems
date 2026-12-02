@@ -92,6 +92,8 @@ in
 
   programs.devtools = {
     enable = true;
+    # signed on the macs, see pkgs/default.nix
+    package = pkgs.devtools;
     # the five tokens the look takes from the palette (F11); without them
     # devtools draws with the terminal's 16 colours only
     colors =

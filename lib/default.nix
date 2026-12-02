@@ -10,6 +10,7 @@ let
       overlays = [
         outputs.overlays.additions
         outputs.overlays.modifications
+        outputs.overlays.codesign
 
         inputs.hyprland.overlays.hyprland-packages
         inputs.hyprland.overlays.hyprland-extras

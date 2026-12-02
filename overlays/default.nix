@@ -1,5 +1,10 @@
 { inputs }:
 {
+  # pkgs.signDarwinApp, see lib/codesign/README.md
+  codesign = final: prev: {
+    signDarwinApp = final.callPackage ../lib/codesign/sign.nix { };
+  };
+
   additions =
     final: prev:
     import ../pkgs {

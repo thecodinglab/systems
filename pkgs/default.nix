@@ -32,7 +32,12 @@ in
   # claude code skill, the repository is the skill directory
   apple-design-skill = deps.apple-design-skill.src;
   cliproxyapi-management-center = pkgs.callPackage ./cliproxyapi-management-center.nix { };
-  devtools = inputs.devtools.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  # signed on the macs (lib/codesign), so the Full Disk Access granted to its
+  # server once holds for every later build; the package as is elsewhere
+  devtools = pkgs.signDarwinApp {
+    package = inputs.devtools.packages.${pkgs.stdenv.hostPlatform.system}.default;
+    bundleId = "ch.florian-walter.devtools";
+  };
 }
 // mkPrefix "neovim" (
   import ./neovim/package.nix {

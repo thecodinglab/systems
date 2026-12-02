@@ -43,16 +43,37 @@ override FLAKE_FLAGS += $(call dev-input,devtools,$(DEV_DEVTOOLS))
 # installed it, it is taken from the flake's nixpkgs
 NH ?= $(or $(shell command -v nh),nix run --inputs-from . nixpkgs\#nh --)
 
-build: check-host
+build: check-host codesign-key
 	$(NH) $(PLATFORM:nixos=os) build . --hostname $(HOST) --out-link result -- $(FLAKE_FLAGS)
 
-switch: check-host
+switch: check-host codesign-key
 	$(NH) $(PLATFORM:nixos=os) switch . --hostname $(HOST) -- $(FLAKE_FLAGS)
 
 check-host:
 ifndef HOST
 	$(error unknown hostname '$(HOSTNAME)', pass HOST=<name>)
 endif
+
+# A mac's build signs programs with the key of lib/codesign, a secret the
+# configuration being built installs. Before the first switch with it (a new
+# mac, a fresh key), the secrets go in first, through sops-nix' own installer
+# as the activation runs it. The path is lib/codesign's keyPath.
+CODESIGN_KEY := /run/secrets/codesign_key
+
+codesign-key: check-host
+ifeq ($(PLATFORM),darwin)
+	@test -e $(CODESIGN_KEY) || $(MAKE) secrets
+endif
+
+# install the sops secrets of HOST's configuration now, without building or
+# activating the rest of it
+secrets: check-host
+ifneq ($(PLATFORM),darwin)
+	$(error make secrets: only for the macs, a NixOS host installs its secrets on activation)
+endif
+	manifest=$$(nix build --no-link --print-out-paths '.#darwinConfigurations.$(HOST).config.system.build.sops-nix-manifest' $(FLAKE_FLAGS)) && \
+	installer=$$(nix build --no-link --print-out-paths '.#darwinConfigurations.$(HOST).config.sops.package' $(FLAKE_FLAGS)) && \
+	sudo "$$installer/bin/sops-install-secrets" "$$manifest"
 
 # update all inputs and nvfetcher sources, or only some inputs (without
 # nvfetcher): make update INPUTS="nixpkgs stylix"
@@ -73,4 +94,4 @@ container-%:
 home-assistant:
 	nix run .#home-assistant $(FLAKE_FLAGS)
 
-.PHONY: build switch check-host update server containers home-assistant
+.PHONY: build switch check-host codesign-key secrets update server containers home-assistant

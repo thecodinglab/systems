@@ -48,6 +48,14 @@ creation_rules:
         - *personal
         - *user_florian
         - *darwin_macbookpro
+  # the code-signing key of lib/codesign, needed by every mac that builds
+  - path_regex: ^secrets/codesign.yaml$
+    key_groups:
+      - age:
+        - *personal
+        - *user_florian
+        - *darwin_macmini
+        - *darwin_macbookpro
   - path_regex: ^home/florian/secrets.yaml$
     key_groups:
       - age:
