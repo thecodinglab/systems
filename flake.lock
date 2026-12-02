@@ -892,7 +892,6 @@
         "sops-nix": "sops-nix",
         "stylix": "stylix",
         "terranix": "terranix",
-        "tether": "tether",
         "xcloud": "xcloud"
       }
     },
@@ -1073,26 +1072,6 @@
       "original": {
         "owner": "terranix",
         "repo": "terranix",
-        "type": "github"
-      }
-    },
-    "tether": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1795977922,
-        "narHash": "sha256-3Kw8Zut5yFwBMp/jsYvIUNQo/tmQMYssku6DKMghZgI=",
-        "owner": "zackb",
-        "repo": "tether",
-        "rev": "ba43077230e62527f530af5c4059df5fd50001a9",
-        "type": "github"
-      },
-      "original": {
-        "owner": "zackb",
-        "repo": "tether",
         "type": "github"
       }
     },

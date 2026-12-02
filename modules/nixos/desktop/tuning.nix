@@ -187,8 +187,8 @@
     # Network             #
     #######################
 
-    # avahi already answers mDNS; resolved competing on the same port only adds
-    # noise, and LLMNR is a Windows-era fallback nothing here needs.
+    # Nothing here resolves or announces .local names, and LLMNR is a
+    # Windows-era fallback nothing here needs.
     services.resolved.settings.Resolve = {
       LLMNR = "no";
       MulticastDNS = "no";

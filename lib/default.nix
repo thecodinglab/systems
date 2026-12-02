@@ -14,7 +14,6 @@ let
 
         inputs.hyprland.overlays.hyprland-packages
         inputs.hyprland.overlays.hyprland-extras
-        inputs.tether.overlays.default
       ];
 
       config = {

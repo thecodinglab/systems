@@ -62,10 +62,6 @@
       url = "github:hyprwm/hyprland";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    tether = {
-      url = "github:zackb/tether";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
 
     # private repositories, fetched with the git credential helper (gh)
     kakeibo = {
@@ -128,7 +124,6 @@
       nixosModules = import ./modules/nixos // {
         sops = sops-nix.nixosModules.sops;
         stylix = stylix.nixosModules.stylix;
-        tether = inputs.tether.nixosModules.default;
       };
 
       darwinModules = import ./modules/darwin // {

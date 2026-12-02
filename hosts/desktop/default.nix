@@ -132,7 +132,6 @@ in
   };
 
   services = {
-    avahi.enable = true;
     gnome.gnome-keyring.enable = true;
 
     printing = {
@@ -145,18 +144,6 @@ in
   programs = {
     _1password.enable = true;
     _1password-gui.enable = true;
-
-    tether = {
-      enable = true;
-      wifi = {
-        enable = true;
-        openFirewall = true;
-      };
-      bluetooth = {
-        enable = true;
-        adapters = [ "hci0" ];
-      };
-    };
   };
 
   # custom 1password browser integration
