@@ -5,11 +5,13 @@ let
   # where the node exporter's textfile collector picks up extra metrics
   textfileDir = "/var/lib/prometheus-node-exporter-text";
 
-  # the incus containers, scraped across the router (see hosts/containers/common.nix)
+  # the incus containers, scraped across the router (see hosts/containers/common.nix;
+  # aphrodite lives in its own repo, its exporter is in nix/system.nix there)
   containers = {
     hermes = "172.16.0.132";
     apollo = "172.16.0.233";
     hestia = "172.16.0.92";
+    aphrodite = "172.16.0.52";
   };
 
   # alert rules, as JSON (a subset of YAML)
