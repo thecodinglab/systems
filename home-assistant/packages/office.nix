@@ -7,18 +7,13 @@
   onePersonHome,
   nightModeOff,
   call,
+  presenceLight,
   ...
 }:
 let
   inherit (entities) lights officePresence;
 
   override = state "input_boolean.office_light_override" "off";
-  entered = {
-    trigger = "state";
-    entity_id = officePresence;
-    from = "off";
-    to = "on";
-  };
 
   # turned off while working, the bedroom only during the day
   otherRooms = [
@@ -28,23 +23,19 @@ let
 in
 {
   automation = [
-    {
+    # like the living room; for now the office is one on/off relay, which
+    # takes every preset as plain on
+    (presenceLight {
       id = "1753172024868";
       alias = "Office: Light On When Occupied";
-      description = "Turns the office lights on when someone is at the desk and it is dark enough. Not while night mode is on.";
-      triggers = [ entered ];
-      conditions = [
-        override
-        {
-          condition = "numeric_state";
-          entity_id = "sensor.office_presence_sensor_illuminance";
-          below = 150;
-        }
-        nightModeOff
-      ];
-      actions = [ (call "light.turn_on" lights.office) ];
-      mode = "single";
-    }
+      description = "Turns the office lights on with the time-of-day preset when someone comes to the desk and it is dark enough, or when it gets dark while someone is at the desk, and they are off. Getting dark only counts once the lights have been off for 15 minutes, so turning them off by hand (which darkens the room too) doesn't turn them on again. Not while night mode is on or the Roborock is out (it can show up as presence on the radar).";
+      presence = officePresence;
+      illuminance = "sensor.office_presence_sensor_illuminance";
+      light = lights.office;
+      # the same as the living room
+      dark = 150;
+      override = "input_boolean.office_light_override";
+    })
     {
       id = "1753172088711";
       alias = "Office: Light Off When Vacant";

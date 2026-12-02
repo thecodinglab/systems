@@ -65,6 +65,8 @@ in
             datura.kitchen
             (datura.livingRoom ++ [ okensand.livingRoom.group ])
             (twilight.all ++ [ okensand.bedroom.group ])
+            # an on/off relay for now, which never counts as Bright
+            [ lights.office ]
           ];
         }
         {

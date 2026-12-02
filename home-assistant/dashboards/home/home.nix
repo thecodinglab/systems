@@ -29,6 +29,20 @@ let
     }
     // extra;
 
+  # a room's override of its automatic light (the *_light_override helper),
+  # tapped to switch it
+  manualLight =
+    entity:
+    badge entity {
+      icon = "mdi:lightbulb-auto-outline";
+      name = "Manual light";
+      state_content = [
+        "name"
+        "state"
+      ];
+      tap_action.action = "toggle";
+    };
+
   climate = room: [
     (badge "sensor.${room}_climate_temperature" { })
     (badge "sensor.${room}_climate_humidity" { })
@@ -144,8 +158,7 @@ let
             in
             option
             // {
-              match =
-                lib.genAttrs blinds.top (_: layout.top) // lib.genAttrs blinds.bottom (_: layout.bottom);
+              match = lib.genAttrs blinds.top (_: layout.top) // lib.genAttrs blinds.bottom (_: layout.bottom);
             }
           ) blindOptions;
         }
@@ -357,15 +370,7 @@ in
     (section [
       (room "mdi:sofa-outline" "Living room" [
         (badge entities.livingRoomPresence { })
-        (badge "input_boolean.living_room_light_override" {
-          icon = "mdi:lightbulb-auto-outline";
-          name = "Manual light";
-          state_content = [
-            "name"
-            "state"
-          ];
-          tap_action.action = "toggle";
-        })
+        (manualLight "input_boolean.living_room_light_override")
       ])
       (lightTile {
         entity = lights.livingRoom;
@@ -422,10 +427,19 @@ in
       ))
       (room "mdi:desk" "Office" [
         (badge entities.officePresence { })
+        (manualLight "input_boolean.office_light_override")
         (badge "sensor.office_desktop_power" { icon = "mdi:desktop-tower-monitor"; })
       ])
-      (toggleTile "light.office_lamp" "Lamp" "mdi:desk-lamp")
-      (toggleTile "input_boolean.office_light_override" "Manual light" "mdi:lightbulb-auto-outline")
+      # one on/off relay for now: no brightness slider, and no preset is
+      # marked, but a preset turns it on like the other rooms
+      (lightTile {
+        entity = lights.office;
+        presets = [
+          "bright"
+          "relax"
+          "night"
+        ];
+      })
       (
         full {
           entity = "button.office_desktop_wake_on_lan";

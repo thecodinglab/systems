@@ -238,6 +238,69 @@ rec {
       mode = "single";
     };
 
+  # turns the room light on with the time-of-day preset when someone comes
+  # into the room (a presence sensor, `presence`) or it gets dark while
+  # someone is in it (its light level below `dark` lux), and the light is off.
+  # Getting dark only counts once the light has been off for 15 minutes, so
+  # turning it off by hand (which darkens the room too) doesn't turn it on
+  # again. Only on. Not while `override` (an input_boolean) or night mode is
+  # on, or the Roborock is out (it can show up as presence on the radar)
+  presenceLight =
+    {
+      id,
+      alias,
+      description,
+      presence,
+      illuminance,
+      light,
+      dark,
+      override,
+    }:
+    {
+      inherit id alias description;
+      triggers = [
+        {
+          trigger = "state";
+          entity_id = presence;
+          from = "off";
+          to = "on";
+          id = "entered";
+        }
+        {
+          trigger = "numeric_state";
+          entity_id = illuminance;
+          below = dark;
+          id = "dark";
+        }
+      ];
+      conditions = [
+        (state override "off")
+        (state presence "on")
+        {
+          condition = "numeric_state";
+          entity_id = illuminance;
+          below = dark;
+        }
+        nightModeOff
+        (state light "off")
+        (template ''
+          {{ trigger.id != 'dark'
+             or now() - states['${light}'].last_changed > timedelta(minutes=15) }}'')
+        (notState entities.vacuum [
+          "cleaning"
+          "returning"
+        ])
+      ];
+      actions = [
+        (lightPreset {
+          lights = light;
+          preset = "auto";
+          transition = 1;
+        })
+      ];
+      mode = "single";
+    };
+
   # hue tap dial controlling the room light: 1 toggles it (time-of-day preset)
   # and turns all lights off on a long press (Goodnight in the evening), 2 / 3 /
   # 4 pick Bright / Relax / Night (`presets` overrides them), a long 4 turns the

@@ -15,8 +15,7 @@
   wet,
   timeOfDay,
   dialSwitch,
-  nightModeOff,
-  lightPreset,
+  presenceLight,
   ...
 }:
 let
@@ -29,10 +28,8 @@ let
     scripts
     lights
     livingRoomPresence
-    vacuum
     ;
 
-  lightOverride = state "input_boolean.living_room_light_override" "off";
   livingRoomIlluminance = "sensor.living_room_presence_sensor_illuminance";
   # lux below which the lights come on, the same as the office
   livingRoomDark = 150;
@@ -102,56 +99,17 @@ in
         button_3 = [ (startScript scripts.blindPreset { preset = "privacy"; }) ];
       };
     })
-    # like the office, but with the time-of-day preset instead of the last
-    # state (which could be last night's Night at noon), also when it gets
-    # dark while someone is in the room, and only on: the lights are turned
-    # off by hand
-    {
+    # only on: the lights are turned off by hand
+    (presenceLight {
       id = "1792500000018";
       alias = "Living Room: Light On When Occupied";
       description = "Turns the living room lights on with the time-of-day preset when someone comes in and it is dark enough, or when it gets dark while someone is in the room, and they are off. Getting dark only counts once the lights have been off for 15 minutes, so turning them off by hand (which darkens the room too) doesn't turn them on again. Not while night mode is on or the Roborock is out (it can show up as presence on the radar).";
-      triggers = [
-        {
-          trigger = "state";
-          entity_id = livingRoomPresence;
-          from = "off";
-          to = "on";
-          id = "entered";
-        }
-        {
-          trigger = "numeric_state";
-          entity_id = livingRoomIlluminance;
-          below = livingRoomDark;
-          id = "dark";
-        }
-      ];
-      conditions = [
-        lightOverride
-        (state livingRoomPresence "on")
-        {
-          condition = "numeric_state";
-          entity_id = livingRoomIlluminance;
-          below = livingRoomDark;
-        }
-        nightModeOff
-        (state lights.livingRoom "off")
-        (template ''
-          {{ trigger.id != 'dark'
-             or now() - states['${lights.livingRoom}'].last_changed > timedelta(minutes=15) }}'')
-        (notState vacuum [
-          "cleaning"
-          "returning"
-        ])
-      ];
-      actions = [
-        (lightPreset {
-          lights = lights.livingRoom;
-          preset = "auto";
-          transition = 1;
-        })
-      ];
-      mode = "single";
-    }
+      presence = livingRoomPresence;
+      illuminance = livingRoomIlluminance;
+      light = lights.livingRoom;
+      dark = livingRoomDark;
+      override = "input_boolean.living_room_light_override";
+    })
     {
       id = "1792413858768";
       alias = "Living Room: Close Blinds at Dusk";
