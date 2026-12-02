@@ -1,8 +1,15 @@
 {
   config,
+  lib,
   pkgs,
   ...
 }:
+let
+  # a directory, as grafana's provisioning expects
+  serverDashboard = pkgs.writeTextDir "server.json" (
+    builtins.toJSON (import ./dashboard.nix { inherit lib; })
+  );
+in
 {
   system.stateVersion = "23.11";
 
@@ -119,6 +126,20 @@
         # the value the database was created with; read at runtime to keep it
         # out of the nix store
         security.secret_key = "$__file{${config.sops.secrets.grafana_secret_key.path}}";
+
+        dashboards.default_home_dashboard_path = "${serverDashboard}/server.json";
+      };
+
+      # read-only in grafana: change dashboard.nix instead
+      provision = {
+        enable = true;
+        dashboards.settings.providers = [
+          {
+            name = "systems";
+            allowUiUpdates = false;
+            options.path = serverDashboard;
+          }
+        ];
       };
     };
 
