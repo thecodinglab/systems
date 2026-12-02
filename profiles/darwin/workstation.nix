@@ -7,8 +7,6 @@
   ...
 }:
 {
-  programs.gnupg.agent.enable = true;
-
   system.primaryUser = "florian";
   users.users.florian = {
     name = "florian";

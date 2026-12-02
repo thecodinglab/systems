@@ -30,8 +30,6 @@ in
     publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGHTXvGcxsLgHcVUNxTUzjasByQS8tmDLkzJz4/vWuMw";
   };
 
-  nix.linux-builder.enable = true;
-
   # remote builder for the desktop (nix.buildMachines in hosts/desktop): its
   # key may only run the daemon, as a trusted user so it can build
   nix.settings.trusted-users = [ "florian" ];
