@@ -43,6 +43,8 @@ let
       "sensor.bathroom_climate_temperature"
       entities.officePresence
       entities.livingRoomPresence
+      entities.motionSensors.kitchen.motion
+      entities.motionSensors.bedroom.motion
     ]
     ++ map (device: "${device}_button_1") (
       with entities.dialSwitches;

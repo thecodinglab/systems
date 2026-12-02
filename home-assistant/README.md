@@ -41,7 +41,8 @@ Package files are functions of `{ lib, entities, ... }` plus everything in
 - `lib.nix` has the building blocks: conditions (`state`, `template`,
   `isHome`, ...), actions (`call`, `notify`, `lightPreset`, `startScript`,
   ...), `jinjaList` to put a nix list of entity ids into a template and
-  `dialSwitch` for a hue tap dial controlling a room.
+  `dialSwitch` for a hue tap dial controlling a room and `motionLight` for a
+  hue motion sensor turning one on.
 - Things only repeated within one package stay in that package's `let`.
 
 - Keep `id` on automations: it is the entity's unique id, the entity registry

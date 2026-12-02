@@ -101,7 +101,7 @@ in
   script = {
     light_preset = {
       alias = "Light Preset";
-      description = "Apply a light preset (Bright / Relax / Cozy / Night) to lights. 'auto' picks by time of day: Night between \"Lights Night From\" and \"Lights Bright From\", Relax from sunset or \"Lights Relax From\" (whichever is first), Bright otherwise. The kitchen stays at full brightness in every preset, only the colour temperature changes. The bedroom Twilight lamps and the bedroom Ökensand have their own calmer presets that lean on the indirect back light (candlelight on the Ökensand for Cozy), and 'auto' there never picks Bright.";
+      description = "Apply a light preset (Bright / Relax / Cozy / Night) to lights. 'auto' picks by time of day: Night between \"Lights Night From\" and \"Lights Bright From\", Relax from sunset or \"Lights Relax From\" (whichever is first), Bright otherwise. The kitchen stays at full brightness in every preset, only the colour temperature changes. The bedroom Twilight lamps and the bedroom Ökensand have their own calmer presets that lean on the indirect back light (candlelight on the Ökensand for Cozy), and 'auto' there never picks Bright, nor Night for the whole room (only for a single bedside lamp, the Twilight buttons at night).";
       icon = "mdi:palette";
       mode = "parallel";
       fields = ordered [
@@ -161,7 +161,7 @@ in
                   {%- for light in (bedroom_members if e == '${lights.bedroom}' else [e]) -%}
                     {%- set p = by_time if requested == 'auto' else requested -%}
                     {%- if light in bedroom_members -%}
-                      {%- set p = 'relax' if requested == 'auto' and p == 'bright' else p -%}
+                      {%- set p = 'relax' if requested == 'auto' and (p == 'bright' or (p == 'night' and e == '${lights.bedroom}')) else p -%}
                       {%- set d = dict(bedroom['okensand' if light == bedroom_okensand else 'main' if light.endswith('_main') else 'ambiance'][p],
                                        transition=[transition | default(0.4) | float(0.4), 1.5] | max) -%}
                     {%- else -%}

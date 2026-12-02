@@ -187,6 +187,8 @@ let
     "kitchen_dial_switch"
     "living_room_dial_switch"
     "bedroom_dial_switch"
+    "kitchen_motion_sensor"
+    "bedroom_motion_sensor"
     "kitchen_climate"
     "bedroom_climate"
     "bathroom_climate"

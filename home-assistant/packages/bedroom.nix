@@ -11,6 +11,7 @@
   startScript,
   timeOfDay,
   dialSwitch,
+  motionLight,
   ...
 }:
 let
@@ -63,17 +64,13 @@ in
     (dialSwitch {
       id = "1791906313030";
       alias = "Bedroom: Dial Switch";
-      description = "Hue tap dial. 1: toggle (Relax, Night late at night) / long: all lights off (20:00-05:00: Goodnight). 2: Bright. 3: Relax / long: Cozy (candlelight on the back lights). 4: Night / long: room off. Rotary: dim (turns on if off).";
+      description = "Hue tap dial. 1: toggle (Relax, also late at night) / long: all lights off (20:00-05:00: Goodnight). 2: Bright. 3: Relax. 4: Cozy (candlelight on the back lights) / long: room off. Rotary: dim (turns on if off).";
       device = entities.dialSwitches.bedroom;
       light = lights.bedroom;
       goodnight = startScript scripts.goodnight { from_bedroom = true; };
       before = [ stopSunrise ];
-      longPress.button_3 = [
-        (lightPreset {
-          lights = "{{ room_light }}";
-          preset = "cozy";
-        })
-      ];
+      # Night is left to the bedside lamps' own buttons
+      presets.button_4 = "cozy";
     })
     {
       id = "1791906313824";
@@ -156,6 +153,16 @@ in
         { ambiance = "light.bedroom_twilight_{{ side }}_ambiance"; }
       ];
     }
+    (motionLight {
+      id = "1792500000020";
+      alias = "Bedroom: Light On With Motion";
+      description = "Turns the bedroom lights on with the time-of-day preset (always Relax in the bedroom) on motion in the entrance hall to the bedroom when it is dark and they are off, at any time of day. Only on, they are turned off by hand. Not while night mode is on, nobody is home or the Roborock is out.";
+      # in the entrance hall, it doesn't see the bed
+      sensor = entities.motionSensors.bedroom;
+      light = lights.bedroom;
+      # first guess, the sensor reads 0-1 lx at dusk
+      dark = 40;
+    })
     {
       id = "1791906314051";
       alias = "Bedroom: Wake-up Light";

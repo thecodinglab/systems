@@ -188,11 +188,61 @@ rec {
 
   ## automations
 
+  # turns the room light on with the time-of-day preset when a hue motion
+  # sensor (entities.motionSensors) sees motion while it is dark (its light
+  # level below `dark` lux) and the light is off. Only on, the lights are
+  # turned off by hand. Not while night mode is on, nobody is home or the
+  # Roborock is out. `conditions` are extra ones
+  motionLight =
+    {
+      id,
+      alias,
+      description,
+      sensor,
+      light,
+      dark,
+      conditions ? [ ],
+    }:
+    {
+      inherit id alias description;
+      triggers = [
+        {
+          trigger = "state";
+          entity_id = sensor.motion;
+          from = "off";
+          to = "on";
+        }
+      ];
+      conditions = [
+        (state light "off")
+        {
+          condition = "numeric_state";
+          entity_id = sensor.illuminance;
+          below = dark;
+        }
+        nightModeOff
+        anyoneHome
+        (notState entities.vacuum [
+          "cleaning"
+          "returning"
+        ])
+      ]
+      ++ conditions;
+      actions = [
+        (lightPreset {
+          lights = light;
+          preset = "auto";
+          transition = 1;
+        })
+      ];
+      mode = "single";
+    };
+
   # hue tap dial controlling the room light: 1 toggles it (time-of-day preset)
   # and turns all lights off on a long press (Goodnight in the evening), 2 / 3 /
-  # 4 pick Bright / Relax / Night, a long 4 turns the room off and the rotary
-  # dims (turning it on if it is off). `longPress` maps button_2 / button_3 to
-  # extra actions, `before` runs ahead of every press
+  # 4 pick Bright / Relax / Night (`presets` overrides them), a long 4 turns the
+  # room off and the rotary dims (turning it on if it is off). `longPress` maps
+  # button_2 / button_3 to extra actions, `before` runs ahead of every press
   dialSwitch =
     {
       id,
@@ -202,9 +252,16 @@ rec {
       light,
       goodnight ? startScript entities.scripts.goodnight { },
       before ? [ ],
+      presets ? { },
       longPress ? { },
     }:
     let
+      buttonPresets = {
+        button_2 = "bright";
+        button_3 = "relax";
+        button_4 = "night";
+      }
+      // presets;
       press = button: event: sequence: {
         conditions = [
           (template "{{ trigger.id == '${button}' and event_type in [\"${event}\"] }}")
@@ -245,9 +302,9 @@ rec {
                 "else" = [ (call "light.turn_off" entities.allLights) ];
               }
             ])
-            (press "button_2" "short_release" [ (preset "bright") ])
-            (press "button_3" "short_release" [ (preset "relax") ])
-            (press "button_4" "short_release" [ (preset "night") ])
+            (press "button_2" "short_release" [ (preset buttonPresets.button_2) ])
+            (press "button_3" "short_release" [ (preset buttonPresets.button_3) ])
+            (press "button_4" "short_release" [ (preset buttonPresets.button_4) ])
             (press "button_4" "long_press" [ turnOff ])
             {
               conditions = [

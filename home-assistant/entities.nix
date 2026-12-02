@@ -118,6 +118,18 @@ rec {
 
   officePresence = "binary_sensor.office_presence_sensor_occupancy";
   livingRoomPresence = "binary_sensor.living_room_presence_sensor_occupancy";
+  # hue motion sensors with their light level, see motionLight in lib.nix
+  motionSensors =
+    let
+      sensor = room: {
+        motion = "binary_sensor.${room}_motion_sensor_motion";
+        illuminance = "sensor.${room}_motion_sensor_illuminance";
+      };
+    in
+    {
+      kitchen = sensor "kitchen";
+      bedroom = sensor "bedroom";
+    };
   desktop = "switch.office_desktop";
   serverRack = "switch.living_room_server_rack";
   vacuum = "vacuum.living_room_roborock";
