@@ -169,7 +169,6 @@ in
 
     # Git
     pkgs.git
-    pkgs.git-crypt
     pkgs.gh
     pkgs.sops
 
