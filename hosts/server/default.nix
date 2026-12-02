@@ -69,8 +69,6 @@
     bridges.br0.interfaces = [ "eno2np1" ];
 
     firewall = {
-      checkReversePath = "loose";
-
       allowedTCPPorts = [
         22 # ssh
         8443 # incus api
@@ -78,6 +76,19 @@
         5201 # iperf
       ];
     };
+  };
+
+  # The incus module loads br_netfilter, which sends everything crossing br0
+  # through this host's firewall, although br0 only carries the containers
+  # (they run their own) and incus' filtering features aren't used. The
+  # server reaches the containers through the router, so its own packets come
+  # back in on br0 with its own address as source, and the reverse path filter
+  # drops them, loose mode included. The settings are per network namespace,
+  # so podman inside the containers keeps its own.
+  boot.kernel.sysctl = {
+    "net.bridge.bridge-nf-call-iptables" = 0;
+    "net.bridge.bridge-nf-call-ip6tables" = 0;
+    "net.bridge.bridge-nf-call-arptables" = 0;
   };
 
   #######################
