@@ -889,6 +889,7 @@
         "nixpkgs-stable": "nixpkgs-stable",
         "nixvim": "nixvim",
         "shell": "shell",
+        "soba": "soba",
         "sops-nix": "sops-nix",
         "stylix": "stylix",
         "terranix": "terranix",
@@ -934,6 +935,26 @@
         "owner": "thecodinglab",
         "repo": "shell",
         "type": "github"
+      }
+    },
+    "soba": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796286058,
+        "narHash": "sha256-TqnLrVRq/hGB+mFOVY6f7xmkAflfXrk1+mkO64b2v+M=",
+        "ref": "refs/heads/main",
+        "rev": "90e9a96a1b92b091d2a189a0d97788413405a28c",
+        "revCount": 1,
+        "type": "git",
+        "url": "https://github.com/thecodinglab/soba"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://github.com/thecodinglab/soba"
       }
     },
     "sops-nix": {

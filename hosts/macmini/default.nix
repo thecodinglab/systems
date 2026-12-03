@@ -1,4 +1,9 @@
-{ inputs, keys, ... }:
+{
+  config,
+  inputs,
+  keys,
+  ...
+}:
 let
   home = "/Users/florian";
 in
@@ -6,6 +11,7 @@ in
   imports = [
     ../../profiles/darwin/workstation.nix
     inputs.kakeibo.darwinModules.default
+    inputs.soba.darwinModules.default
   ];
 
   networking = {
@@ -73,6 +79,27 @@ in
     ingress = {
       "kakeibo.ch".service = "http://127.0.0.1:8080";
       "home.florian-walter.ch".service = "http://192.168.128.100:8123";
+    };
+  };
+
+  # soba (~/dev/soba): the market-data service kakeibo prices through
+  # (services.kakeibo.sobaUrl defaults to it); loopback only, no auth. The
+  # EODHD key is the sops secret below:
+  #   sops hosts/macmini/secrets.yaml   # add soba_eodhd_api_key: <key>
+  sops.secrets.soba_eodhd_api_key.owner = "florian";
+  # soba's darwin module creates its dataDir only once the daemon runs, but
+  # launchd needs it first (WorkingDirectory and the log files live there)
+  system.activationScripts.postActivation.text = ''
+    /usr/bin/sudo -u florian /bin/mkdir -p ${home}/.local/share/soba
+  '';
+  services.soba = {
+    enable = true;
+    user = "florian";
+    dataDir = "${home}/.local/share/soba";
+    credentials.eodhd = config.sops.secrets.soba_eodhd_api_key.path;
+    settings = {
+      server.listen = "127.0.0.1:8742";
+      default_quote = "CHF";
     };
   };
 

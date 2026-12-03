@@ -68,6 +68,10 @@
       url = "git+https://github.com/thecodinglab/kakeibo";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    soba = {
+      url = "git+https://github.com/thecodinglab/soba";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     xcloud = {
       url = "git+https://github.com/studio-ch/xcloud";
       inputs = {
