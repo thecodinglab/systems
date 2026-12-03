@@ -1,4 +1,4 @@
-{ config, ... }:
+{ ... }:
 {
   imports = [
     ../../home/florian
@@ -12,10 +12,9 @@
     macbook = { };
   };
 
-  # ssh keys come from the machine you log in from, see the ssh module
+  # ssh keys come from the machine you log in from, also in the devtools
+  # panes, see the ssh module
   custom.ssh.forwardedAgents.enable = true;
-  # and so do the keys of the devtools panes, which the server starts
-  programs.devtools.server.environment.SSH_AUTH_SOCK = config.custom.ssh.forwardedAgents.socket;
 
   # the proxy runs right here (./default.nix), no need to ask 1password
   custom.claude-code.proxy = {

@@ -59,17 +59,20 @@
           format = "ssh";
           ssh = {
             # op-ssh-sign asks the local 1password app; with forwarded agents
-            # ssh-keygen signs through their proxy, see the ssh module, also
-            # where SSH_AUTH_SOCK is something else (devtools panes, tmux panes
-            # created from an ssh login)
+            # ssh-keygen signs with the agent of the environment: the devtools
+            # server's in its panes and in a terminal here, the forwarded one
+            # in an ssh login (and in tmux panes made from one). Only without
+            # a live one it takes the devtools server's, see the ssh module.
             program =
               if config.custom.ssh.forwardedAgents.enable then
                 lib.getExe (
                   pkgs.writeShellApplication {
                     name = "ssh-keygen-forwarded";
                     text = ''
-                      SSH_AUTH_SOCK=${lib.escapeShellArg config.custom.ssh.forwardedAgents.socket} \
-                        exec ${lib.getExe' pkgs.openssh "ssh-keygen"} "$@"
+                      if [ ! -S "''${SSH_AUTH_SOCK-}" ]; then
+                        export SSH_AUTH_SOCK=${lib.escapeShellArg config.custom.ssh.forwardedAgents.socket}
+                      fi
+                      exec ${lib.getExe' pkgs.openssh "ssh-keygen"} "$@"
                     '';
                   }
                 )

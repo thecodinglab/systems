@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ pkgs, ... }:
 {
   imports = [
     ../../home/florian
@@ -14,11 +14,9 @@
     macbook = { };
   };
 
-  # ssh keys come from the machine you log in from, see the ssh module: from
-  # the macbook this one may well be locked
+  # ssh keys come from the machine you log in from, also in the devtools
+  # panes, see the ssh module: from the macbook this one may well be locked
   custom.ssh.forwardedAgents.enable = true;
-  # and so do the keys of the devtools panes, which the server starts
-  programs.devtools.server.environment.SSH_AUTH_SOCK = config.custom.ssh.forwardedAgents.socket;
 
   # btop reads the RTX 3080 through libnvidia-ml, which it only finds with
   # the driver runpath that cudaSupport adds; without it, btop shows only the

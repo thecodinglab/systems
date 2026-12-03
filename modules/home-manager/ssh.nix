@@ -32,73 +32,12 @@ let
   # Logged in over ssh, a key should come from the machine in front of you, so
   # its 1password asks there, not the one here, which may be locked. The panes
   # of the devtools server (and on macOS of the tmux server) are started by
-  # launchd/systemd and don't inherit a login's SSH_AUTH_SOCK; on macOS they
-  # even live in the gui session (for the keychain), but a unix socket doesn't
-  # care about the security session. So every login
-  # registers its forwarded agent (registerAgent below), and a proxy at a
-  # fixed path, which everything here uses, hands each connection to the
-  # newest one still alive, dropping dead ones on the way, and to the local
-  # 1password when no login forwards one.
-  registry = "${home}/.ssh/agents";
-
-  pickAgent = pkgs.writeShellApplication {
-    name = "ssh-agent-pick";
-    runtimeInputs = [
-      pkgs.socat
-      pkgs.coreutils
-    ];
-    text = ''
-      shopt -s nullglob
-      # named <epoch nanoseconds>.<pid>, fixed width, so the glob sorts them
-      # oldest first
-      logins=(${lib.escapeShellArg registry}/*)
-      for ((i = ''${#logins[@]} - 1; i >= 0; i--)); do
-        agent=''${logins[i]}
-        # sshd removes the socket when the login ends, connecting also
-        # catches the ones left behind when it couldn't; never the proxy
-        # itself, it would hand each connection back to itself
-        if [[ $(readlink "$agent") != ${lib.escapeShellArg hub.socket} ]] \
-          && socat -u OPEN:/dev/null "UNIX-CONNECT:$agent" 2>/dev/null; then
-          exec socat STDIO "UNIX-CONNECT:$agent"
-        fi
-        rm -f "$agent"
-      done
-      exec socat STDIO UNIX-CONNECT:${lib.escapeShellArg onePasswordAgent}
-    '';
-  };
-
-  agentProxy = pkgs.writeShellApplication {
-    name = "ssh-agent-proxy";
-    runtimeInputs = [ pkgs.socat ];
-    text = ''
-      umask 077
-      exec socat UNIX-LISTEN:${lib.escapeShellArg hub.socket},fork,unlink-early EXEC:${lib.getExe pickAgent}
-    '';
-  };
-
-  # Run by /etc/ssh/sshrc (modules/shared/ssh-agents.nix) in every login's
-  # environment, sftp/scp included. Not ~/.ssh/rc: sshd runs that through the
-  # login shell, whose zshenv has already put the proxy into SSH_AUTH_SOCK,
-  # and skips it for sftp. It must not print, that would end up in scp/sftp
-  # streams.
-  registerAgent = pkgs.writeShellScript "ssh-register-agent" ''
-    [ -S "''${SSH_AUTH_SOCK-}" ] || exit 0
-    [ "$SSH_AUTH_SOCK" = ${lib.escapeShellArg hub.socket} ] && exit 0
-    # a login from this machine to itself would hand the proxy to itself
-    set -- $SSH_CONNECTION
-    [ "$1" = "$3" ] && exit 0
-    ${lib.getExe' pkgs.coreutils "mkdir"} -p -m 700 ${lib.escapeShellArg registry}
-    # the picker only drops dead logins newer than the first live one, so
-    # tidy up here: dead logins, and this one's agent registered by another
-    # of its sessions, which moves up to here
-    for entry in ${lib.escapeShellArg registry}/*; do
-      if [ ! -S "$entry" ] || [ "$(${lib.getExe' pkgs.coreutils "readlink"} "$entry")" = "$SSH_AUTH_SOCK" ]; then
-        ${lib.getExe' pkgs.coreutils "rm"} -f "$entry"
-      fi
-    done
-    ${lib.getExe' pkgs.coreutils "ln"} -sf "$SSH_AUTH_SOCK" \
-      ${lib.escapeShellArg registry}/"$(${lib.getExe' pkgs.coreutils "date"} +%s%N).$$"
-  '';
+  # launchd/systemd and don't inherit a login's SSH_AUTH_SOCK. So the devtools
+  # server hands out an agent at a fixed path, which everything here uses: it
+  # passes each connection to the agent of the devtools window you worked in
+  # last (the agent a window's ssh login forwards, for a window of another
+  # machine), and to the local 1password for a window of this machine or when
+  # no window has one. See "The ssh agent" in the devtools README.
 
   # what ssh and git use here, and what a login from here forwards
   agent = if hub.enable then hub.socket else onePasswordAgent;
@@ -109,24 +48,19 @@ in
 
     forwardedAgents = {
       enable = lib.mkEnableOption ''
-        taking ssh keys from the agents forwarded by ssh logins, the newest
-        login still connected first, the local 1password agent last
+        taking ssh keys from the agent of the devtools window worked in last,
+        the agent its ssh login forwards for a window of another machine, the
+        local 1password agent for a window here and when no window has one
       '';
       socket = lib.mkOption {
         type = lib.types.str;
         readOnly = true;
         default = "${home}/.ssh/agent.sock";
         description = ''
-          The proxy's socket, for SSH_AUTH_SOCK in environments that don't get
-          the session variables (launchd agents, systemd user services).
+          The socket of the devtools server's agent, for SSH_AUTH_SOCK in
+          environments that don't get the session variables (launchd agents,
+          systemd user services).
         '';
-      };
-      registerScript = lib.mkOption {
-        type = lib.types.package;
-        readOnly = true;
-        internal = true;
-        default = registerAgent;
-        description = "Registers a login's forwarded agent, run from /etc/ssh/sshrc.";
       };
     };
   };
@@ -147,13 +81,13 @@ in
 
             # workstations; the agent is forwarded so the keys come from the
             # machine in front of you, see forwardedAgents. A machine with
-            # forwarded agents forwards its proxy, so the keys follow a chain
-            # (macbook -> desktop -> mini), but two such machines must never
-            # forward to each other: each proxy would hand the connection to
-            # the other, round and round. Hence the mini takes agents from
-            # everyone (a login of the mini to itself is skipped by
-            # registerAgent), the desktop only from machines without forwarded
-            # agents (the macbook)
+            # forwarded agents forwards the agent of its devtools server, so
+            # the keys follow a chain (macbook -> desktop -> mini), but two
+            # such machines must never forward to each other: each would hand
+            # the connection to the other, round and round. Hence the mini
+            # takes agents from everyone (devtools bridge drops the agent of a
+            # login of the mini to itself), the desktop only from machines
+            # without forwarded agents (the macbook)
             desktop =
               florian "192.168.48.10" // lib.optionalAttrs (!hub.enable) { ForwardAgent = ''"${agent}"''; };
             macbook = florian "192.168.48.11";
@@ -183,24 +117,13 @@ in
           [ -n "''${SSH_CONNECTION-}" ] || export SSH_AUTH_SOCK=${lib.escapeShellArg hub.socket}
         '';
 
-        launchd.agents.ssh-agent-proxy = lib.mkIf isDarwin {
+        # the devtools server hands the agent out; with lingering (hosts/desktop)
+        # its service is up from boot, before anyone logs in. The panes get it
+        # as SSH_AUTH_SOCK from the module.
+        programs.devtools.sshAgent = {
           enable = true;
-          config = {
-            ProgramArguments = [ (lib.getExe agentProxy) ];
-            RunAtLoad = true;
-            KeepAlive = true;
-          };
-        };
-
-        # with lingering (hosts/desktop) up from boot, before anyone logs in
-        systemd.user.services.ssh-agent-proxy = lib.mkIf (!isDarwin) {
-          Unit.Description = "ssh agent proxy: forwarded agents first, then 1password";
-          Install.WantedBy = [ "default.target" ];
-          Service = {
-            ExecStart = lib.getExe agentProxy;
-            Restart = "always";
-            RestartSec = 1;
-          };
+          inherit (hub) socket;
+          fallback = onePasswordAgent;
         };
       })
     ]
