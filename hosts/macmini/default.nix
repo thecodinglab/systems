@@ -84,19 +84,19 @@ in
 
   # soba (~/dev/soba): the market-data service kakeibo prices through
   # (services.kakeibo.sobaUrl defaults to it); loopback only, no auth. The
-  # EODHD key is the sops secret below:
+  # EODHD and Twelve Data keys are the sops secrets below:
   #   sops hosts/macmini/secrets.yaml   # add soba_eodhd_api_key: <key>
+  #                                     # and soba_twelvedata_api_key: <key>
   sops.secrets.soba_eodhd_api_key.owner = "florian";
-  # soba's darwin module creates its dataDir only once the daemon runs, but
-  # launchd needs it first (WorkingDirectory and the log files live there)
-  system.activationScripts.postActivation.text = ''
-    /usr/bin/sudo -u florian /bin/mkdir -p ${home}/.local/share/soba
-  '';
+  sops.secrets.soba_twelvedata_api_key.owner = "florian";
   services.soba = {
     enable = true;
     user = "florian";
     dataDir = "${home}/.local/share/soba";
-    credentials.eodhd = config.sops.secrets.soba_eodhd_api_key.path;
+    credentials = {
+      eodhd = config.sops.secrets.soba_eodhd_api_key.path;
+      twelvedata = config.sops.secrets.soba_twelvedata_api_key.path;
+    };
     settings = {
       server.listen = "127.0.0.1:8742";
       default_quote = "CHF";
