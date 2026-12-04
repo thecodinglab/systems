@@ -470,6 +470,14 @@ in
       })
       (room "mdi:robot-vacuum" "Roborock" [
         (badge "sensor.living_room_roborock_battery" { })
+        # how long ago upstairs was cleaned (see packages/roborock.nix)
+        (badge "sensor.upstairs_last_cleaned" {
+          name = "Upstairs";
+          state_content = [
+            "name"
+            "state"
+          ];
+        })
       ])
       # always the same tile: the programs start a run, pause and send home are
       # in its more-info (the commands feature leaves a gap while it is docked)

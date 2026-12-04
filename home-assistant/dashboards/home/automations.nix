@@ -58,8 +58,9 @@ in
     ])
     (section [
       (heading "mdi:robot-vacuum" "Roborock")
-      (markdown "Cleans downstairs once a day after you have been away for 10 min (09:00-19:00), or at the fallback time if it has not run yet. Mops on Mondays and Thursdays, vacuums only on the other days. **Upstairs** on the home view washes the mop, then guides you through carrying it up and back down, and empties the dustbin and washes the mop once it is on the dock again.")
+      (markdown "Cleans downstairs once a day after you have been away for 10 min (09:00-19:00), or at the fallback time if it has not run yet. Mops on Mondays and Thursdays, vacuums only on the other days. **Upstairs** on the home view washes the mop, then guides you through carrying it up and back down, and empties the dustbin and washes the mop once it is on the dock again. A week after the last upstairs clean it reminds you (at 10:00 or when you come home, once a day while you are home) until it is cleaned or you mark it as cleaned by hand.")
       (setting "mdi:clock-outline" "Fallback time" "input_datetime.roborock_fallback_time")
+      (setting "mdi:stairs-up" "Upstairs last cleaned" "sensor.upstairs_last_cleaned")
       (roborock "mdi:eye-outline" "Sensors" "sensor")
       (roborock "mdi:brush" "Side brush" "side_brush")
       (roborock "mdi:brush-variant" "Main brush" "main_brush")

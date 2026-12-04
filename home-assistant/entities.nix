@@ -133,6 +133,9 @@ rec {
   desktop = "switch.office_desktop";
   serverRack = "switch.living_room_server_rack";
   vacuum = "vacuum.living_room_roborock";
+  # when upstairs was last cleaned, by the robot or by hand (see
+  # packages/roborock.nix)
+  upstairsCleaned = "input_datetime.roborock_upstairs_cleaned";
 
   # the plugs that measure what is plugged into them (see packages/energy.nix
   # and the energy view). `device` is the device name, which the entity ids

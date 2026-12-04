@@ -17,7 +17,21 @@
   ...
 }:
 let
-  inherit (entities) person vacuum scripts;
+  inherit (entities)
+    person
+    vacuum
+    scripts
+    upstairsCleaned
+    ;
+
+  # the upstairs clean (by the robot, carried up) is due this many days after
+  # the last one; it gets far less traffic than downstairs, but the bedroom
+  # collects dust and the bathroom hair
+  upstairsEvery = 7;
+  # local days since the last upstairs clean, none if it never was
+  upstairsDays = ''
+    {%- set ts = state_attr('${upstairsCleaned}', 'timestamp') -%}
+    {{ (now().date() - as_local(as_datetime(ts)).date()).days if ts is number else none }}'';
 
   weekdays = [
     "Monday"
@@ -368,6 +382,54 @@ in
       ];
       mode = "single";
     }
+    {
+      id = "1792500000022";
+      alias = "Roborock: Upstairs Reminder";
+      description = "Once upstairs was last cleaned ${toString upstairsEvery} or more days ago, reminds me at 10:00 or 10 minutes after I come home (09:00-20:00, at most once a day, only while I am home, since the robot has to be carried up). \"Start\" runs the upstairs clean, \"Cleaned by hand\" counts as a clean.";
+      triggers = [
+        {
+          trigger = "time";
+          at = "10:00:00";
+        }
+        {
+          trigger = "state";
+          entity_id = person;
+          to = "home";
+          for.minutes = 10;
+        }
+      ];
+      conditions = [
+        (template "{{ days is none or days >= ${toString upstairsEvery} }}")
+        (state person "home")
+        (state scripts.roborockUpstairs "off")
+        {
+          condition = "time";
+          after = "09:00:00";
+          before = "20:00:00";
+        }
+        (template "{{ this.attributes.last_triggered is none or as_local(this.attributes.last_triggered).date() != now().date() }}")
+      ];
+      actions = [
+        # the same tag as the upstairs clean, whose first message replaces it
+        (notify {
+          title = "Roborock";
+          message = "{{ 'Upstairs was last cleaned ' ~ days ~ ' days ago.' if days is not none else 'Upstairs has no recorded clean yet.' }} Time for an upstairs clean?";
+          tag = upstairsTag;
+          actions = [
+            {
+              action = "ROBOROCK_UPSTAIRS_RUN";
+              title = "Start";
+            }
+            {
+              action = "ROBOROCK_UPSTAIRS_CLEANED";
+              title = "Cleaned by hand";
+            }
+          ];
+        })
+      ];
+      variables = ordered [ { days = upstairsDays; } ];
+      mode = "single";
+    }
   ];
   script = {
     roborock_clean = {
@@ -517,6 +579,18 @@ in
           message = "{{ 'The Roborock is done upstairs.' if is_state('${vacuum}', 'idle') else 'The Roborock has stopped upstairs.' }} Carry it back to the dock.";
           tag = upstairsTag;
         })
+        # a run it finished counts as the upstairs clean, a stopped one not
+        {
+          "if" = [ (state vacuum "idle") ];
+          "then" = [
+            (
+              call "input_datetime.set_datetime" upstairsCleaned
+              // {
+                data.timestamp = "{{ now().timestamp() }}";
+              }
+            )
+          ];
+        }
         {
           wait_template = "{{ is_state('${vacuum}', 'docked') }}";
           timeout.hours = 8;
@@ -550,5 +624,27 @@ in
       icon = "mdi:stairs-up";
       name = "Roborock Upstairs Started";
     };
+    roborock_upstairs_cleaned = {
+      has_date = true;
+      has_time = true;
+      icon = "mdi:stairs-up";
+      name = "Roborock Upstairs Cleaned";
+    };
   };
+
+  # the helper as a timestamp, which the dashboard shows as "3 days ago"
+  template = [
+    {
+      sensor = [
+        {
+          name = "Upstairs Last Cleaned";
+          unique_id = "upstairs_last_cleaned";
+          icon = "mdi:stairs-up";
+          device_class = "timestamp";
+          state = "{{ as_datetime(state_attr('${upstairsCleaned}', 'timestamp')) }}";
+          availability = "{{ state_attr('${upstairsCleaned}', 'timestamp') is number }}";
+        }
+      ];
+    }
+  ];
 }

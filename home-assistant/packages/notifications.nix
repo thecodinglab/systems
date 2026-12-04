@@ -25,6 +25,15 @@ let
     BLINDS_PRIVACY = [ (startScript scripts.blindPreset { preset = "privacy"; }) ];
     BLINDS_NIGHT = [ (startScript scripts.blindPreset { preset = "night"; }) ];
     ROBOROCK_DOCK = [ (call "vacuum.return_to_base" entities.vacuum) ];
+    ROBOROCK_UPSTAIRS_RUN = [ (startScript scripts.roborockUpstairs { }) ];
+    ROBOROCK_UPSTAIRS_CLEANED = [
+      (
+        call "input_datetime.set_datetime" entities.upstairsCleaned
+        // {
+          data.timestamp = "{{ now().timestamp() }}";
+        }
+      )
+    ];
   };
 
   # devices worth a notification when they have been offline for a while
@@ -95,7 +104,7 @@ in
     {
       id = "1792500000007";
       alias = "Notifications: Handle Actions";
-      description = "Handles the buttons on actionable notifications: close the window, skip or un-skip tomorrow's wake-up light, raise the blinds / set them to Privacy, send the Roborock to the dock and reset Roborock consumables.";
+      description = "Handles the buttons on actionable notifications: close the window, skip or un-skip tomorrow's wake-up light, raise the blinds / set them to Privacy, send the Roborock to the dock, start the upstairs clean or count it as cleaned by hand and reset Roborock consumables.";
       triggers = [
         {
           trigger = "event";
