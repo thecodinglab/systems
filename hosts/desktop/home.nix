@@ -26,6 +26,23 @@
   # AirPods Max, toggled with Super+B
   custom.hyprland.headphones = "90:62:3F:9B:23:F7";
 
+  # ear detection and noise control for the AirPods, see programs.librepods
+  # in default.nix; the bar has no tray, so the window opens by launching
+  # LibrePods again, which reaches this instance
+  systemd.user.services.librepods = {
+    Unit = {
+      Description = "LibrePods, AirPods ear detection and controls";
+      PartOf = [ "graphical-session.target" ];
+      After = [ "graphical-session.target" ];
+    };
+    Service = {
+      ExecStart = "/run/wrappers/bin/librepods --hide";
+      Restart = "on-failure";
+      RestartSec = 5;
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
+
   # LanguageTool account for ltex, see home/florian/writing.nix
   custom.writing.languageTool.enable = true;
 }

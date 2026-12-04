@@ -1,0 +1,68 @@
+diff -ru a/media/mediacontroller.cpp b/media/mediacontroller.cpp
+--- a/media/mediacontroller.cpp	2026-12-04 11:54:08.209849145 +0100
++++ b/media/mediacontroller.cpp	2026-12-04 11:54:22.376320254 +0100
+@@ -7,6 +7,7 @@
+ #include <QDebug>
+ #include <QProcess>
+ #include <QThread>
++#include <QTimer>
+ #include <QRegularExpression>
+ #include <QDBusConnection>
+ #include <QDBusConnectionInterface>
+@@ -64,10 +65,12 @@
+     LOG_INFO("At least one AirPod is in ear");
+     activateA2dpProfile();
+ 
+-    // Resume if conditions are met and we previously paused
+-    if (shouldResume && !pausedByAppServices.isEmpty() && isActiveOutputDeviceAirPods())
++    // Resume if conditions are met and we previously paused. The sink of
++    // the profile activated above shows up asynchronously, so wait for it
++    // to become the default instead of checking right away.
++    if (shouldResume && !pausedByAppServices.isEmpty())
+     {
+-      play();
++      resumeWhenAirPodsActive(20);
+     }
+   }
+   else
+@@ -94,6 +97,29 @@
+           });
+ }
+ 
++void MediaController::resumeWhenAirPodsActive(int attemptsLeft) {
++  if (pausedByAppServices.isEmpty())
++  {
++    return;
++  }
++
++  if (isActiveOutputDeviceAirPods())
++  {
++    play();
++    return;
++  }
++
++  if (attemptsLeft <= 0)
++  {
++    LOG_WARN("AirPods did not become the default sink, not resuming playback");
++    return;
++  }
++
++  QTimer::singleShot(250, this, [this, attemptsLeft]() {
++    resumeWhenAirPodsActive(attemptsLeft - 1);
++  });
++}
++
+ bool MediaController::isActiveOutputDeviceAirPods() {
+   QString defaultSink = m_pulseAudio->getDefaultSink();
+   LOG_DEBUG("Default sink: " << defaultSink);
+diff -ru a/media/mediacontroller.h b/media/mediacontroller.h
+--- a/media/mediacontroller.h	2026-12-04 11:54:22.371242650 +0100
++++ b/media/mediacontroller.h	2026-12-04 11:54:22.374905478 +0100
+@@ -34,6 +34,7 @@
+   void handleEarDetection(EarDetection*);
+   void followMediaChanges();
+   bool isActiveOutputDeviceAirPods();
++  void resumeWhenAirPodsActive(int attemptsLeft);
+   void handleConversationalAwareness(const QByteArray &data);
+   void activateA2dpProfile();
+   void removeAudioOutputDevice();

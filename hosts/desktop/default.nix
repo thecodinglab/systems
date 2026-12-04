@@ -131,6 +131,12 @@ in
     enable = true;
   };
 
+  # talks Apple's accessory protocol to the AirPods: ear detection pauses
+  # the player and drops the audio profile, so they can go to sleep instead
+  # of being streamed to; the wrapper lets the librepods group scan for
+  # their BLE adverts, started by the user service in home.nix
+  programs.librepods.enable = true;
+
   services = {
     gnome.gnome-keyring.enable = true;
 
@@ -189,6 +195,7 @@ in
     extraGroups = [
       "wheel"
       "plugdev"
+      "librepods"
 
       "xcloud"
     ];
