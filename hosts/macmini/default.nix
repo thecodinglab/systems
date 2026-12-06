@@ -103,8 +103,29 @@ in
     };
   };
 
+  # kakeibo's Saxo OpenAPI connection: a LIVE app with a secret (code grant,
+  # not PKCE), registered without trading permissions; redirect URL
+  # https://kakeibo.ch/inbox/saxo/callback. The values are sops secrets:
+  #   sops hosts/macmini/secrets.yaml   # add kakeibo_saxo_app_key, kakeibo_saxo_app_secret
+  #                                     # and kakeibo_saxo_redirect_url
+  # They reach the server as the env file below (KAKEIBO_SAXO_*), never the
+  # Nix store; after changing them: sudo launchctl kickstart -k system/org.nixos.kakeibo
+  sops.secrets.kakeibo_saxo_app_key = { };
+  sops.secrets.kakeibo_saxo_app_secret = { };
+  sops.secrets.kakeibo_saxo_redirect_url = { };
+  sops.templates."kakeibo.env" = {
+    owner = "florian";
+    mode = "0400";
+    content = ''
+      KAKEIBO_SAXO_APP_KEY=${config.sops.placeholder.kakeibo_saxo_app_key}
+      KAKEIBO_SAXO_APP_SECRET=${config.sops.placeholder.kakeibo_saxo_app_secret}
+      KAKEIBO_SAXO_REDIRECT_URL=${config.sops.placeholder.kakeibo_saxo_redirect_url}
+    '';
+  };
+
   services.kakeibo = {
     enable = true;
+    environmentFile = config.sops.templates."kakeibo.env".path;
     # the "unas" remote holds the SMB password, so it is created by hand:
     #   install -d -m 700 ~/.config/kakeibo && read -rs PASS && nix run nixpkgs#rclone -- config create \
     #     unas smb host=192.168.32.185 user=florian pass="$PASS" --config ~/.config/kakeibo/rclone.conf
