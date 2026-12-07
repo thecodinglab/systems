@@ -10,9 +10,11 @@
   anyoneHome,
   nightModeOff,
   notState,
+  state,
   template,
   call,
-  notify,
+  digestNote,
+  closeWindow,
   hourlyForecast,
   forecastHours,
   timeOfDay,
@@ -41,7 +43,7 @@ let
   minimum = 19;
 
   # Stosslüften, shorter the colder it is
-  airingMinutes = "{{ 5 if state_attr('${weather}', 'temperature') | float(10) < 5 else 10 }}";
+  airingMinutes = "5 if state_attr('${weather}', 'temperature') | float(10) < 5 else 10";
 
   # the rooms whose temperature is watched, `de` for the mail to Wincasa
   rooms = [
@@ -69,7 +71,7 @@ in
     {
       id = "1792500000015";
       alias = "Heating: Air the Living Room";
-      description = "In the heating period (MeteoSwiss forecast mean below ${toString heatingLimit} °C over the next 24 h) airs the living room at the three airing times: opens the window fully for 5 minutes below 5 °C outside, 10 otherwise, then closes it (script.airing). Also runs while nobody is home if someone was home at some point in the last ${toString recentlyHomeHours} h; skipped after longer absences, in night mode, when it rains or storm protection is on and while the window is open or was closed less than an hour ago (just aired).";
+      description = "In the heating period (MeteoSwiss forecast mean below ${toString heatingLimit} °C over the next 24 h) airs the living room at the three airing times: opens the window fully for 5 minutes below 5 °C outside, 10 otherwise, then closes it (script.airing). Also runs while nobody is home if someone was home at some point in the last ${toString recentlyHomeHours} h; skipped after longer absences, in night mode (the morning one then runs once someone is up, before the midday one), when it rains or storm protection is on and while the window is open or was closed less than an hour ago (just aired).";
       triggers =
         map
           (n: {
@@ -80,8 +82,26 @@ in
             "morning"
             "midday"
             "evening"
-          ];
+          ]
+        # the morning airing skipped because someone was still asleep, once
+        # someone is up (before the midday one)
+        ++ [
+          {
+            trigger = "state";
+            entity_id = entities.nightMode;
+            from = "on";
+            to = "off";
+            id = "wake";
+          }
+        ];
       conditions = [
+        (template ''
+          {{ trigger.id != 'wake'
+             or today_at(states('input_datetime.airing_time_morning')) <= now() < today_at(states('input_datetime.airing_time_midday')) }}''
+          // {
+            alias = "After night mode: only between the morning and the midday airing";
+          }
+        )
         {
           condition = "or";
           alias = "Anyone home, or someone home at some point in the last ${toString recentlyHomeHours} h";
@@ -111,18 +131,21 @@ in
           ];
         }
         (template "{{ t_mean < ${toString heatingLimit} }}")
-        { action = airing; }
+        {
+          action = airing;
+          data.close_on_rain = true;
+        }
       ];
       mode = "single";
     }
     {
       id = "1792500000016";
       alias = "Heating: Rooms Too Cold";
-      description = "Every evening: when the bedroom or kitchen has averaged below ${toString minimum} °C over the last 3 days, sends the averages with a button for a prepared email to Wincasa, who ask to be told when it stays well below 20-21 °C for several days. At most every 3 days.";
+      description = "For the evening digest: when the bedroom or kitchen has averaged below ${toString minimum} °C over the last 3 days, adds the averages with a button for a prepared email to Wincasa, who ask to be told when it stays well below 20-21 °C for several days. At most every 3 days.";
       triggers = [
         {
-          trigger = "time";
-          at = "19:00:00";
+          trigger = "event";
+          event_type = "digest_collect";
         }
       ];
       conditions = [
@@ -148,10 +171,10 @@ in
             }
           ];
         }
-        (notify {
-          title = "Rooms too cold";
-          message = "{% for r in cold %}{{ r.name }}: {{ r.mean }} °C on average over 3 days (now {{ r.now }} °C)\n{% endfor %}Wincasa asks to be told when it stays this cold: Wincasa Home, info@wincasa.ch or by phone.";
-          tag = "rooms-too-cold";
+        (digestNote {
+          key = "rooms-too-cold";
+          priority = 1;
+          text = "Too cold for 3 days: {% for r in cold %}{{ r.name }} {{ r.mean }} °C on average (now {{ r.now }} °C){{ ', ' if not loop.last else '' }}{% endfor %}. Wincasa asks to be told (button for a prepared email).";
           actions = [
             {
               action = "URI";
@@ -181,6 +204,37 @@ in
             {%- endfor -%}
             {{ ns.cold }}'';
         }
+      ];
+      mode = "single";
+    }
+    {
+      id = "1792500000035";
+      alias = "Heating: Close the Window After a Restart";
+      description = "A restart or reload of Home Assistant ends the airing script while it waits, which would leave the window open. If the window is not closed afterwards and nobody asked to keep it open, closes it with a full run and notes it in the evening digest.";
+      triggers = [
+        {
+          trigger = "homeassistant";
+          event = "start";
+        }
+        # a reload: on -> unavailable -> off
+        {
+          trigger = "state";
+          entity_id = airing;
+          from = "unavailable";
+          to = "off";
+        }
+      ];
+      conditions = [
+        (notState window "closed")
+        (state airing "off")
+        (state entities.windowKeepOpen "off")
+      ];
+      actions = [
+        closeWindow
+        (digestNote {
+          key = "window-restart";
+          text = "The living room window was left open by a Home Assistant restart and closed at {{ now().strftime('%H:%M') }}.";
+        })
       ];
       mode = "single";
     }
@@ -229,12 +283,44 @@ in
   script = {
     airing = {
       alias = "Airing";
-      description = "Stosslüften with the living room window: opens it fully for 5 minutes (below 5 °C outside) or 10 minutes, then closes it again (earlier if you close it yourself). Runs whatever the weather: the rain and storm checks are only in the scheduled airing, and the rain guard and storm protection leave the window alone while this runs.";
+      description = "Stosslüften with the living room window: opens it fully for 5 minutes (below 5 °C outside) or 10 minutes, then closes it again with a full run (earlier if you close it yourself; the bathroom humidity automation asks for longer). \"Air now\" runs whatever the weather and the rain guard leaves the window alone while it runs; automatic airing (the schedule, the bathroom) sets \"Close on rain\" and closes it as soon as it rains. Storm protection always stops it and closes the window, and it doesn't open while storm protection is on.";
       icon = "mdi:window-open-variant";
       mode = "single";
       max_exceeded = "silent";
+      fields = ordered [
+        {
+          duration = {
+            name = "Minutes";
+            description = "How long to keep it open instead of 5 or 10 minutes by the outside temperature.";
+            selector.number = {
+              min = 1;
+              max = 60;
+              unit_of_measurement = "min";
+            };
+          };
+        }
+        {
+          close_on_rain = {
+            name = "Close on rain";
+            description = "Close the window early when it starts raining (for automatic airing).";
+            default = false;
+            selector.boolean = null;
+          };
+        }
+      ];
       sequence = [
-        { variables = ordered [ { minutes = airingMinutes; } ]; }
+        { variables = ordered [ { minutes = "{{ duration if duration is defined and duration else (${airingMinutes}) }}"; } ]; }
+        # checked here too: storm protection or rain may have started while
+        # the scheduled airing waited for the forecast (and the rain trigger
+        # below only sees rain starting, not rain there already)
+        {
+          "if" = [ (state "input_boolean.storm_protection" "on") ];
+          "then" = [ { stop = "Storm protection is on"; } ];
+        }
+        {
+          "if" = [ (template "{{ (close_on_rain | default(false)) and is_state('${weather}', ${jinjaList wet}) }}") ];
+          "then" = [ { stop = "It is raining"; } ];
+        }
         (call "cover.open_cover" window)
         {
           wait_for_trigger = [
@@ -243,13 +329,17 @@ in
               entity_id = window;
               to = "closed";
             }
+            {
+              trigger = "template";
+              value_template = "{{ (close_on_rain | default(false)) and is_state('${weather}', ${jinjaList wet}) }}";
+            }
           ];
           timeout.minutes = "{{ minutes }}";
           continue_on_timeout = true;
         }
         {
           "if" = [ (notState window "closed") ];
-          "then" = [ (call "cover.close_cover" window) ];
+          "then" = [ closeWindow ];
         }
       ];
     };

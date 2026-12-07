@@ -2,6 +2,7 @@
   lib,
   entities,
   ordered,
+  jinjaList,
   changed,
   state,
   template,
@@ -58,6 +59,14 @@ let
   fadeOff = call "light.turn_off" lights.bedroom // {
     data.transition = 30;
   };
+
+  # the night light: the Ökensand, away from the bed, at its Night preset
+  motion = entities.motionSensors.bedroom.motion;
+  nightLight = entities.okensand.bedroom.group;
+  # on while the night light is the one this turned on and nobody has touched
+  # it since ("Bedroom: Night Light Taken Over"), so a lamp someone set by
+  # hand is never turned off by it
+  nightLightOn = "input_boolean.bedroom_night_light_on";
 in
 {
   automation = [
@@ -153,11 +162,87 @@ in
         { ambiance = "light.bedroom_twilight_{{ side }}_ambiance"; }
       ];
     }
+    {
+      id = "1792500000031";
+      alias = "Bedroom: Night Light";
+      description = "While night mode is on, motion at the bathroom door turns the bedroom Ökensand on at the Night preset (3 %), so one can see the way without waking the other, and off again 3 minutes after the last motion. Left alone when a bedside lamp is on, and stays on once someone changes it themselves.";
+      triggers = [
+        {
+          trigger = "state";
+          entity_id = motion;
+          from = "off";
+          to = "on";
+        }
+      ];
+      conditions = [ (state entities.nightMode "on") ];
+      actions = [
+        {
+          "if" = [ (state nightLight "off") ];
+          "then" = [
+            {
+              "if" = [ (template "{{ ${jinjaList twilight.all} | select('is_state', 'on') | list | count > 0 }}") ];
+              "then" = [ { stop = "A bedside lamp is on"; } ];
+            }
+            (lightPreset {
+              lights = nightLight;
+              preset = "night";
+              transition = 1;
+            })
+            (call "input_boolean.turn_on" nightLightOn)
+          ];
+          # on already: only carry on if it is ours and still at night level
+          "else" = [
+            {
+              "if" = [ (template "{{ is_state('${nightLightOn}', 'off') }}") ];
+              "then" = [
+                (call "input_boolean.turn_off" nightLightOn)
+                { stop = "Turned on or up by hand"; }
+              ];
+            }
+          ];
+        }
+        {
+          wait_template = "{{ is_state('${motion}', 'off') and now() - states['${motion}'].last_changed > timedelta(minutes=3) }}";
+          timeout.minutes = 30;
+          continue_on_timeout = true;
+        }
+        {
+          "if" = [ (template "{{ is_state('${nightLightOn}', 'on') and is_state('${nightLight}', 'on') }}") ];
+          "then" = [ (call "light.turn_off" nightLight // { data.transition = 3; }) ];
+        }
+        (call "input_boolean.turn_off" nightLightOn)
+      ];
+      # new motion starts the 3 minutes over
+      mode = "restart";
+    }
+    {
+      id = "1792500000037";
+      alias = "Bedroom: Night Light Taken Over";
+      description = "Once someone changes the night light themselves (a change that doesn't come from an automation or script, more than 10 seconds after it came on: the Hue app, a switch, the dashboard), it is theirs: the night light automation no longer turns it off.";
+      triggers = [
+        {
+          trigger = "state";
+          entity_id = nightLight;
+        }
+      ];
+      conditions = [
+        (state nightLightOn "on")
+        (template ''
+          {{ trigger.to_state.context.parent_id is none
+             and now() - states['${nightLightOn}'].last_changed > timedelta(seconds=10) }}''
+          // {
+            alias = "Changed by someone, not by the night light coming on";
+          }
+        )
+      ];
+      actions = [ (call "input_boolean.turn_off" nightLightOn) ];
+      mode = "queued";
+    }
     (motionLight {
       id = "1792500000020";
       alias = "Bedroom: Light On With Motion";
-      description = "Turns the bedroom lights on with the time-of-day preset (always Relax in the bedroom) on motion in the entrance hall to the bedroom when it is dark and they are off, at any time of day. Only on, they are turned off by hand. Not while night mode is on, nobody is home or the Roborock is out.";
-      # in the entrance hall, it doesn't see the bed
+      description = "Turns the bedroom lights on with the time-of-day preset (always Relax in the bedroom) on motion at the bathroom door upstairs when it is dark and they are off, at any time of day. Only on, they are turned off by hand. Not while night mode is on (the night light takes over then), nobody is home or the Roborock is out.";
+      # next to the bathroom door, between the bed and the office
       sensor = entities.motionSensors.bedroom;
       light = lights.bedroom;
       # first guess, the sensor reads 0-1 lx at dusk
@@ -206,6 +291,10 @@ in
     }
   ];
   input_boolean = {
+    bedroom_night_light_on = {
+      icon = "mdi:lightbulb-night-outline";
+      name = "Bedroom Night Light On";
+    };
     bedroom_wake_up_light = {
       icon = "mdi:weather-sunset-up";
       name = "Wake-up Light";

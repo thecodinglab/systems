@@ -13,6 +13,8 @@
   call,
   notify,
   clearNotification,
+  digestNote,
+  dropDigestNote,
   timeOfDay,
   ...
 }:
@@ -61,6 +63,8 @@ let
   # when the upstairs clean started, so the daily clean doesn't take it for
   # its own run
   upstairsStarted = "input_datetime.roborock_upstairs_started";
+  # on while the upstairs clean runs, see "Roborock: Upstairs Interrupted"
+  upstairsRunning = "input_boolean.roborock_upstairs_running";
 
   selectOption =
     entity: option: call "select.select_option" entity // { data = { inherit option; }; };
@@ -93,11 +97,13 @@ let
   };
 
   # problems worth a notification, by trigger id; `message` is a template
-  # that can use `entity`
+  # that can use `entity`. The `urgent` ones (the robot is stuck) are pushed
+  # right away, the others wait for the evening digest
   problems = [
     {
       id = "vacuum_error";
       entity = "sensor.living_room_roborock_vacuum_error";
+      urgent = true;
       message = "Robot error: {{ state_translated(entity) }}";
     }
     {
@@ -123,6 +129,7 @@ let
     {
       id = "water_shortage";
       entity = "binary_sensor.living_room_roborock_water_shortage";
+      urgent = true;
       message = "The robot is out of water. Check the clean-water tank.";
     }
   ];
@@ -132,7 +139,7 @@ in
     {
       id = "1791911060083";
       alias = "Roborock: Notify on Problems";
-      description = "Notifies on robot errors, dock errors, low cleaning fluid, full dirty-water tank, empty clean-water tank, water shortage and when the robot is offline. Clears the notification once the problem is resolved. Does not notify on finished cleaning runs.";
+      description = "Robot errors and water shortage (the robot is stuck) send a push right away and clear it once resolved. Dock errors, low cleaning fluid, the water tanks and the robot being offline for 30 minutes go into the evening digest instead, and drop out of it again once resolved. Does not notify on finished cleaning runs.";
       triggers =
         map (
           problem:
@@ -158,16 +165,37 @@ in
         ];
       actions = [
         {
-          "if" = [ (template "{{ problem }}") ];
-          "then" = [
-            (notify {
-              title = "Roborock";
-              message = "{{ message }}";
-              tag = "{{ tag }}";
-              interruptionLevel = "{{ \"time-sensitive\" if trigger.id == \"vacuum_error\" else \"active\" }}";
-            })
+          choose = [
+            {
+              conditions = [ (template "{{ urgent }}") ];
+              sequence = [
+                {
+                  "if" = [ (template "{{ problem }}") ];
+                  "then" = [
+                    (notify {
+                      title = "Roborock";
+                      message = "{{ message }}";
+                      tag = "{{ tag }}";
+                      interruptionLevel = "time-sensitive";
+                    })
+                  ];
+                  "else" = [ (clearNotification "{{ tag }}") ];
+                }
+              ];
+            }
           ];
-          "else" = [ (clearNotification "{{ tag }}") ];
+          default = [
+            {
+              "if" = [ (template "{{ problem }}") ];
+              "then" = [
+                (digestNote {
+                  key = "{{ tag }}";
+                  text = "Roborock: {{ message }}";
+                })
+              ];
+              "else" = [ (dropDigestNote "{{ tag }}") ];
+            }
+          ];
         }
       ];
       mode = "queued";
@@ -177,6 +205,7 @@ in
         {
           problem = "{{ (state not in [\"none\", \"ok\", \"off\"] and not (trigger.id == \"dock_error\" and state in [\"water_empty\", \"waste_water_tank_full\"])) if trigger.id != \"offline\" else state == \"unavailable\" }}";
         }
+        { urgent = "{{ trigger.id in ${builtins.toJSON (map (p: p.id) (lib.filter (p: p.urgent or false) problems))} }}"; }
         {
           message =
             lib.concatStrings (
@@ -193,7 +222,7 @@ in
     {
       id = "1792500000010";
       alias = "Roborock: Clean While Away";
-      description = "Starts the daily clean once the last person has been away for 10 minutes (09:00-19:00, or at 09:00 if everyone left earlier), with \"Roborock Fallback Time\" as a fallback if nothing ran yet today (also while someone is home). Mops on ${lib.concatStringsSep " and " mopDays}, vacuums only on the other days. An upstairs clean doesn't count as the daily one, and nothing happens while it is in progress. When the first person comes home while it is still cleaning, asks me whether to send it to the dock. Disable the schedule in the Roborock app, otherwise both run.";
+      description = "Starts the daily clean once the last person has been away for 10 minutes (09:00-19:00, or at 09:00 if everyone left earlier), with \"Roborock Fallback Time\" as a fallback if nothing ran yet today (also while someone is home). Mops on ${lib.concatStringsSep " and " mopDays}, vacuums only on the other days. An upstairs clean doesn't count as the daily one, and nothing happens while it is in progress. When the first person comes home while it is still cleaning, sends it to the dock (noted in the evening digest). Disable the schedule in the Roborock app, otherwise both run.";
       conditions = [ (state scripts.roborockUpstairs "off") ];
       triggers = [
         (left {
@@ -269,16 +298,10 @@ in
                 (onePersonHome // { alias = "The first one home"; })
               ];
               sequence = [
-                (notify {
-                  title = "Roborock";
-                  message = "{{ 'Welcome home.' if trigger.entity_id == '${person}' else trigger.to_state.name ~ ' is home.' }} The Roborock is still cleaning.";
-                  tag = "roborock-arrival";
-                  actions = [
-                    {
-                      action = "ROBOROCK_DOCK";
-                      title = "Send to dock";
-                    }
-                  ];
+                (call "vacuum.return_to_base" vacuum)
+                (digestNote {
+                  key = "roborock-arrival";
+                  text = "The Roborock was still cleaning when {{ 'you' if trigger.entity_id == '${person}' else trigger.to_state.name }} came home at {{ now().strftime('%H:%M') }}, so it was sent to the dock.";
                 })
               ];
             }
@@ -301,11 +324,11 @@ in
     {
       id = "1792500000011";
       alias = "Roborock: Maintenance Reminders";
-      description = "Daily at 18:00: one notification per consumable that is (almost) due, with a \"Done\" button that resets its counter. Repeats daily until reset.";
+      description = "For the evening digest: one line per consumable that is (almost) due, with a button that resets its counter once done. In every digest until reset.";
       triggers = [
         {
-          trigger = "time";
-          at = "18:00:00";
+          trigger = "event";
+          event_type = "digest_collect";
         }
       ];
       conditions = [ (template "{{ due | count > 0 }}") ];
@@ -314,14 +337,13 @@ in
           repeat = {
             for_each = "{{ due }}";
             sequence = [
-              (notify {
-                title = "Roborock maintenance";
-                message = "{{ repeat.item.name }} ({{ repeat.item.left }} h of cleaning left).";
-                tag = "roborock-{{ repeat.item.button.split('.')[1] }}";
+              (digestNote {
+                key = "roborock-{{ repeat.item.button.split('.')[1] }}";
+                text = "Roborock: {{ repeat.item.name }} ({{ repeat.item.left }} h of cleaning left).";
                 actions = [
                   {
                     action = "ROBOROCK_RESET:{{ repeat.item.button }}";
-                    title = "Done, reset counter";
+                    title = "{{ repeat.item.done }}";
                   }
                 ];
               })
@@ -335,36 +357,42 @@ in
           items = [
             {
               name = "Clean the robot's sensors";
+              done = "Sensors cleaned";
               sensor = "sensor.living_room_roborock_sensor_time_left";
               hours = 10;
               button = "button.living_room_roborock_reset_sensor_consumable";
             }
             {
               name = "Clean or replace the side brush";
+              done = "Side brush done";
               sensor = "sensor.living_room_roborock_side_brush_time_left";
               hours = 24;
               button = "button.living_room_roborock_reset_side_brush_consumable";
             }
             {
               name = "Clean or replace the main brush";
+              done = "Main brush done";
               sensor = "sensor.living_room_roborock_main_brush_time_left";
               hours = 24;
               button = "button.living_room_roborock_reset_main_brush_consumable";
             }
             {
               name = "Replace the air filter";
+              done = "Filter replaced";
               sensor = "sensor.living_room_roborock_filter_time_left";
               hours = 24;
               button = "button.living_room_roborock_reset_air_filter_consumable";
             }
             {
               name = "Clean the dock strainer";
+              done = "Strainer cleaned";
               sensor = "sensor.living_room_roborock_dock_strainer_time_left";
               hours = 10;
               button = "button.living_room_roborock_dock_reset_strainer_consumable";
             }
             {
               name = "Clean the dock's maintenance brush";
+              done = "Dock brush cleaned";
               sensor = "sensor.living_room_roborock_dock_maintenance_brush_time_left";
               hours = 10;
               button = "button.living_room_roborock_dock_reset_cleaning_brush_consumable";
@@ -385,40 +413,26 @@ in
     {
       id = "1792500000022";
       alias = "Roborock: Upstairs Reminder";
-      description = "Once upstairs was last cleaned ${toString upstairsEvery} or more days ago, reminds me at 10:00 or 10 minutes after I come home (09:00-20:00, at most once a day, only while I am home, since the robot has to be carried up). \"Start\" runs the upstairs clean, \"Cleaned by hand\" counts as a clean.";
+      description = "For the evening digest (which only goes out while I am home, the robot has to be carried up): once upstairs was last cleaned ${toString upstairsEvery} or more days ago. \"Start upstairs\" runs the upstairs clean, \"Cleaned by hand\" counts as a clean.";
       triggers = [
         {
-          trigger = "time";
-          at = "10:00:00";
-        }
-        {
-          trigger = "state";
-          entity_id = person;
-          to = "home";
-          for.minutes = 10;
+          trigger = "event";
+          event_type = "digest_collect";
         }
       ];
       conditions = [
         (template "{{ days is none or days >= ${toString upstairsEvery} }}")
-        (state person "home")
         (state scripts.roborockUpstairs "off")
-        {
-          condition = "time";
-          after = "09:00:00";
-          before = "20:00:00";
-        }
-        (template "{{ this.attributes.last_triggered is none or as_local(this.attributes.last_triggered).date() != now().date() }}")
       ];
       actions = [
-        # the same tag as the upstairs clean, whose first message replaces it
-        (notify {
-          title = "Roborock";
-          message = "{{ 'Upstairs was last cleaned ' ~ days ~ ' days ago.' if days is not none else 'Upstairs has no recorded clean yet.' }} Time for an upstairs clean?";
-          tag = upstairsTag;
+        (digestNote {
+          key = "roborock-upstairs-due";
+          priority = 2;
+          text = "{{ 'Upstairs was last cleaned ' ~ days ~ ' days ago.' if days is not none else 'Upstairs has no recorded clean yet.' }} Time for an upstairs clean.";
           actions = [
             {
               action = "ROBOROCK_UPSTAIRS_RUN";
-              title = "Start";
+              title = "Start upstairs";
             }
             {
               action = "ROBOROCK_UPSTAIRS_CLEANED";
@@ -430,7 +444,73 @@ in
       variables = ordered [ { days = upstairsDays; } ];
       mode = "single";
     }
+    {
+      id = "1792500000033";
+      alias = "Roborock: Upstairs Interrupted";
+      description = "The upstairs clean waits for hours (for me to carry the robot up, for it to clean, to come back down) and a restart or reload of Home Assistant ends it. When it was running and isn't any more after a restart, clears its notification (its buttons would do nothing) and puts a line into the evening digest; the dock jobs at the end then have to be started in the app.";
+      triggers = [
+        {
+          trigger = "state";
+          entity_id = scripts.roborockUpstairs;
+          from = "on";
+          to = "off";
+          id = "ended";
+        }
+        {
+          trigger = "homeassistant";
+          event = "start";
+        }
+        # a reload: on -> unavailable -> off, and in case this automation was
+        # being reloaded itself at that moment, once it is back
+        {
+          trigger = "state";
+          entity_id = scripts.roborockUpstairs;
+          from = "unavailable";
+          to = "off";
+        }
+        {
+          trigger = "event";
+          event_type = "automation_reloaded";
+        }
+      ];
+      conditions = [ (state upstairsRunning "on") ];
+      actions = [
+        {
+          choose = [
+            {
+              conditions = [
+                {
+                  condition = "trigger";
+                  id = "ended";
+                }
+              ];
+              sequence = [ (call "input_boolean.turn_off" upstairsRunning) ];
+            }
+          ];
+        }
+        {
+          # still running (an automation-only reload) or not back yet: the
+          # marker stays for the next check
+          "if" = [
+            (template "{{ trigger.id != 'ended' and is_state('${scripts.roborockUpstairs}', 'off') }}")
+          ];
+          "then" = [
+            (call "input_boolean.turn_off" upstairsRunning)
+            (clearNotification upstairsTag)
+            (digestNote {
+              key = "roborock-upstairs-interrupted";
+              text = "The upstairs clean was cut short by a Home Assistant restart at {{ now().strftime('%H:%M') }}. Check that the Roborock is back on the dock, and empty the dustbin and wash the mop from the app.";
+            })
+          ];
+        }
+      ];
+      mode = "single";
+    }
   ];
+  input_boolean.roborock_upstairs_running = {
+    icon = "mdi:stairs-up";
+    name = "Roborock Upstairs Running";
+  };
   script = {
     roborock_clean = {
       alias = "Roborock Clean";
@@ -474,6 +554,9 @@ in
             { stop = "Not on the dock"; }
           ];
         }
+        # cleared when the script ends; still on after a restart means it was
+        # cut short
+        (call "input_boolean.turn_on" upstairsRunning)
       ]
       # it may still be drying from the last run
       ++ [ stopDrying ]

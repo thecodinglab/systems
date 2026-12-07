@@ -60,6 +60,14 @@ in
         features = [ { type = "cover-position"; } ];
         features_position = "inline";
       })
+      (full (
+        {
+          entity = entities.windowKeepOpen;
+          name = "Keep open";
+          icon = "mdi:window-open-variant";
+        }
+        // onTap { action = "toggle"; }
+      ))
     ])
     (section [
       (heading "mdi:tune-variant" "Calibration")

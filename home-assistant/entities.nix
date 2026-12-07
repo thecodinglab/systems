@@ -11,6 +11,8 @@ rec {
     "person.charly"
   ];
   nightMode = "input_boolean.night_mode";
+  # writes the evening digest (the Anthropic integration, set up in the UI)
+  aiTask = "ai_task.claude_ai_task";
   weather = "weather.meteoswiss";
   # the rest of the MeteoSwiss integration (custom_components/meteoswiss): the
   # nearest station's 10-minute measurements, the forecast maxima and the
@@ -104,6 +106,11 @@ rec {
   };
 
   window = "cover.living_room_window";
+  # keeps the window from being closed after 45 cold minutes, until it closes
+  windowKeepOpen = "input_boolean.window_keep_open";
+  # set right before a full close of a window thought to be closed already,
+  # so "Window Motor Check" doesn't take the powerless run for a failure
+  windowEndStopRun = "input_boolean.window_end_stop_run";
   blinds = rec {
     top = [
       "cover.living_room_blind_top_left"
@@ -118,12 +125,17 @@ rec {
 
   officePresence = "binary_sensor.office_presence_sensor_occupancy";
   livingRoomPresence = "binary_sensor.living_room_presence_sensor_occupancy";
-  # hue motion sensors with their light level, see motionLight in lib.nix
+  # hue motion sensors with their light level, see motionLight in lib.nix.
+  # The bedroom one is upstairs next to the bathroom door, between the bed
+  # and the office (upstairs is one open floor), so it sees everyone on the
+  # way to the bathroom; its temperature is the closest there is to one for
+  # the gallery
   motionSensors =
     let
       sensor = room: {
         motion = "binary_sensor.${room}_motion_sensor_motion";
         illuminance = "sensor.${room}_motion_sensor_illuminance";
+        temperature = "sensor.${room}_motion_sensor_temperature";
       };
     in
     {
@@ -339,7 +351,9 @@ rec {
   };
 
   # the living room blind layouts of script.blind_preset, 100 is fully open
-  # for both the position and the blades
+  # for both the position and the blades. The bottom pair is in the shadow of
+  # the house opposite and faces the pavement, so it stays at Privacy during
+  # the day; the sun (and the light for the plants) comes in at the top
   blindPresets =
     let
       pair = position: tilt: { inherit position tilt; };
@@ -353,9 +367,10 @@ rec {
         top = pair 100 100;
         bottom = pair 100 100;
       };
+      # only the top pair keeps the sun out, the bottom stays at Privacy
       shade = {
         top = pair 0 50;
-        bottom = pair 0 50;
+        bottom = pair 0 35;
       };
       closed = {
         top = pair 0 0;
@@ -366,4 +381,29 @@ rec {
         bottom = pair 0 35;
       };
     };
+
+  # blade tilt of the top pair that just keeps direct sun out, by the sun's
+  # profile angle on the façade (its height as seen square to the façade):
+  # the first step whose `below` the angle is under. Low sun comes in flat
+  # and needs the blades nearly shut, high sun gets past more open ones.
+  # PLACEHOLDERS until measured in summer (see PLAN.md): the tilt % at which
+  # no direct sun gets through at a few sun heights
+  slatSteps = [
+    {
+      below = 15;
+      tilt = 20;
+    }
+    {
+      below = 30;
+      tilt = 35;
+    }
+    {
+      below = 45;
+      tilt = 50;
+    }
+    {
+      below = 90;
+      tilt = 65;
+    }
+  ];
 }

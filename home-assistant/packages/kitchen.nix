@@ -18,6 +18,8 @@
       alias = "Kitchen: Light On With Motion";
       description = "Turns the kitchen lights on with the time-of-day preset on motion when it is dark and they are off. Only on, they are turned off by hand. Not while night mode is on, nobody is home or the Roborock is out.";
       sensor = entities.motionSensors.kitchen;
+      # night mode ends on motion in the kitchen
+      onNightModeEnd = true;
       light = entities.lights.kitchen;
       # first guess, the sensor reads 0-1 lx at dusk
       dark = 40;

@@ -44,6 +44,18 @@ Package files are functions of `{ lib, entities, ... }` plus everything in
   `dialSwitch` for a hue tap dial controlling a room and `motionLight` for a
   hue motion sensor turning one on.
 - Things only repeated within one package stay in that package's `let`.
+- Notifications: only what needs me within minutes is a push (`notify`).
+  Everything else is a line in the evening digest (`digestNote`, see
+  `packages/digest.nix`); checks that run rather than happen (batteries,
+  Roborock parts, ...) trigger on the `digest_collect` event, which the
+  digest fires just before it goes out.
+- The window's position is only counted, so automatic closes use
+  `closeWindow` (a full run), never a plain `cover.close_cover`.
+- `make home-assistant` refuses to reload while the airing, the upstairs
+  Roborock clean or the sunrise runs (a reload would end them halfway);
+  `HA_FORCE=1` deploys anyway.
+- New files have to be known to git (`git add`), or the flake build doesn't
+  see them.
 
 - Keep `id` on automations: it is the entity's unique id, the entity registry
   (entity id, area, icon) is attached to it.

@@ -136,6 +136,76 @@ rec {
     };
   };
 
+  # a line for the evening digest (digest.nix) instead of a push of its own.
+  # A newer note with the same key replaces the older one, `actions` are
+  # notification buttons like notify's; the digest offers three, those of the
+  # lowest `priority` first
+  digestNote =
+    {
+      key,
+      text,
+      actions ? null,
+      priority ? 5,
+    }:
+    {
+      event = "digest_note";
+      event_data = {
+        inherit key text priority;
+      }
+      // lib.optionalAttrs (actions != null) { inherit actions; };
+    };
+
+  # takes a note out of the digest again, e.g. once a problem is resolved
+  dropDigestNote = key: {
+    event = "digest_note";
+    event_data = {
+      inherit key;
+      remove = true;
+    };
+  };
+
+  # the time based covers only know their position by counting, so this stops
+  # them and runs all the way, whatever position home assistant assumes.
+  # Every automatic close of the window uses it, a wrong guess must never
+  # leave it open
+  fullRun = direction: entity: [
+    (call "cover.stop_cover" entity)
+    (
+      call "cover_time_based.set_known_position" entity
+      // {
+        data.position = if direction == "open" then 0 else 100;
+      }
+    )
+    (call "cover.${direction}_cover" entity)
+  ];
+  # closes the window with a full run, even when it is thought to be closed
+  # already (the guess may be wrong). Against the end stop the motor draws no
+  # power, so "Window Motor Check" is told not to take that run for a failed
+  # one
+  closeWindow = {
+    alias = "Close the window with a full run";
+    sequence = [
+      {
+        "if" = [ (state entities.window "closed") ];
+        "then" = [ (call "input_boolean.turn_on" entities.windowEndStopRun) ];
+      }
+    ]
+    ++ fullRun "close" entities.window;
+  };
+
+  # when night mode ends (trigger id "wake") on a dial press, the dial lights
+  # the room itself; this gives it two seconds and leaves the light to it
+  wakeGrace = light: {
+    "if" = [ (template "{{ trigger.id == 'wake' }}") ];
+    "then" = [
+      { delay.seconds = 2; }
+      {
+        "if" = [ (state light "on") ];
+        "then" = [ { stop = "Already lit (by the dial)"; } ];
+      }
+    ];
+  };
+
   # runs script.light_preset and waits for it, see lights.nix
   lightPreset = data: {
     action = entities.scripts.lightPreset;
@@ -192,7 +262,9 @@ rec {
   # sensor (entities.motionSensors) sees motion while it is dark (its light
   # level below `dark` lux) and the light is off. Only on, the lights are
   # turned off by hand. Not while night mode is on, nobody is home or the
-  # Roborock is out. `conditions` are extra ones
+  # Roborock is out. `conditions` are extra ones. With `onNightModeEnd`, also
+  # when night mode ends while the sensor sees motion (it ends on that motion,
+  # which this would otherwise miss)
   motionLight =
     {
       id,
@@ -202,6 +274,7 @@ rec {
       light,
       dark,
       conditions ? [ ],
+      onNightModeEnd ? false,
     }:
     {
       inherit id alias description;
@@ -212,9 +285,17 @@ rec {
           from = "off";
           to = "on";
         }
-      ];
+      ]
+      ++ lib.optional onNightModeEnd {
+        trigger = "state";
+        entity_id = entities.nightMode;
+        from = "on";
+        to = "off";
+        id = "wake";
+      };
       conditions = [
         (state light "off")
+        (state sensor.motion "on")
         {
           condition = "numeric_state";
           entity_id = sensor.illuminance;
@@ -229,6 +310,7 @@ rec {
       ]
       ++ conditions;
       actions = [
+        (wakeGrace light)
         (lightPreset {
           lights = light;
           preset = "auto";
@@ -244,7 +326,8 @@ rec {
   # Getting dark only counts once the light has been off for 15 minutes, so
   # turning it off by hand (which darkens the room too) doesn't turn it on
   # again. Only on. Not while `override` (an input_boolean) or night mode is
-  # on, or the Roborock is out (it can show up as presence on the radar)
+  # on, or the Roborock is out (it can show up as presence on the radar).
+  # Night mode ending while someone is in the room counts as coming in
   presenceLight =
     {
       id,
@@ -272,6 +355,15 @@ rec {
           below = dark;
           id = "dark";
         }
+        # night mode ending while someone is there (at the desk in the
+        # morning) counts as coming in
+        {
+          trigger = "state";
+          entity_id = entities.nightMode;
+          from = "on";
+          to = "off";
+          id = "wake";
+        }
       ];
       conditions = [
         (state override "off")
@@ -292,6 +384,7 @@ rec {
         ])
       ];
       actions = [
+        (wakeGrace light)
         (lightPreset {
           lights = light;
           preset = "auto";

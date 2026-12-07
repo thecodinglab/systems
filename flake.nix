@@ -173,6 +173,17 @@
         system: import ./home-assistant { pkgs = pkgsFor system; }
       );
 
+      # renders the home assistant config, which runs the assertions on the
+      # packages (see home-assistant/default.nix), and builds (shellchecks)
+      # its deploy script, without a deploy
+      checks = forAllSystems (system: {
+        home-assistant = self.homeAssistantConfiguration.${system};
+        home-assistant-deploy = import ./home-assistant/deploy.nix {
+          pkgs = pkgsFor system;
+          config = self.homeAssistantConfiguration.${system};
+        };
+      });
+
       apps = forAllSystems (
         system:
         let

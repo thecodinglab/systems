@@ -4,6 +4,13 @@
 # loads it
 { pkgs, config }:
 let
+  # scripts that wait for minutes or hours; a reload ends them halfway
+  # (the window left open, the Roborock upstairs), so the deploy waits for them
+  longScripts = with (import ./entities.nix).scripts; [
+    airing
+    roborockUpstairs
+    sunrise
+  ];
   # part:directory pairs, see targets in default.nix
   targets = pkgs.lib.concatStringsSep " " (
     pkgs.lib.mapAttrsToList (part: dir: "${part}:${dir}") config.targets
@@ -73,6 +80,40 @@ pkgs.writeShellApplication {
       jq -r '.warnings // empty' <<<"$result"
     }
 
+    # the long scripts running right now; fails (and so stops the deploy) when
+    # home assistant can't be asked, a script it doesn't know yet isn't running
+    running() {
+      local script response busy=
+      for script in ${pkgs.lib.concatStringsSep " " longScripts}; do
+        response=$(curl -sS -w '\n%{http_code}' -H @<(printf 'Authorization: Bearer %s\n' "$token") "$HA_URL/api/states/$script") || return 1
+        case "''${response##*$'\n'}" in
+          200)
+            case "$(jq -r .state <<<"''${response%$'\n'*}" 2>/dev/null)" in
+              on) busy="$busy $script" ;;
+              off) ;;
+              # unavailable, or not the answer it should be
+              *) return 1 ;;
+            esac
+            ;;
+          404) ;;
+          *) return 1 ;;
+        esac
+      done
+      printf '%s' "$busy"
+    }
+
+    # a reload ends them halfway, so the deploy waits for them
+    guard() {
+      local busy
+      busy=$(running) || { echo "could not ask home assistant which scripts are running" >&2; exit 1; }
+      if [ -n "$busy" ] && [ -z "''${HA_FORCE:-}" ]; then
+        echo "running:$busy; a reload would stop it halfway. Deploy once it is done, or with HA_FORCE=1" >&2
+        exit 1
+      fi
+    }
+
+    guard
+
     echo "checking the current configuration"
     baseline=$(check) || { echo "the current configuration is already invalid" >&2; exit 1; }
 
@@ -132,19 +173,24 @@ pkgs.writeShellApplication {
       echo "the new configuration has warnings" >&2
       exit 1
     fi
+    # one may have started while the upload was checked
+    guard
     uploaded=
-    # dashboards and frontend modules are only read when home assistant starts.
+    # dashboards, frontend modules and packages/system.yaml are only read when
+    # home assistant starts.
     # The new configuration is in place, a failed clean up must not keep it
     # from being reloaded (the next deploy stops at the left over staging)
     restart=$(remote '
-      cmp -s "$staging/old/packages/dashboards.yaml" "$config/packages/nix/dashboards.yaml" || echo yes
+      for file in dashboards.yaml system.yaml; do
+        cmp -s "$staging/old/packages/$file" "$config/packages/nix/$file" || echo "$file"
+      done
       rm -rf "$staging"
     ') || echo "could not clean up $staging" >&2
 
     echo "reloading"
     api services/homeassistant/reload_all -d '{}' >/dev/null
     if [ -n "$restart" ]; then
-      echo "the dashboards changed, restart home assistant to load them"
+      echo "changed: ''${restart//$'\n'/ }; restart home assistant to load them"
     fi
   '';
 }
