@@ -18,6 +18,15 @@ in
       # nvidia-vaapi-driver: talk to the kernel driver directly instead of
       # going through EGL, which is faster and works with the proprietary driver.
       NVD_BACKEND = "direct";
+      # NVDEC is only reachable through CUDA, and a CUDA context pins the GPU
+      # at P2, full clocks, for as long as it is open. Any video playing in
+      # the browser (nvidia-vaapi-driver) or mpv (nvdec) held the 3080 at
+      # ~115-125 W, where without it the same 1440p60 AV1 decodes at P5 for
+      # ~52 W, still at 14x realtime flat out. It is the Linux side of the
+      # "CUDA - Force P2 State" setting on Windows (driver 580.105.08+). It
+      # also applies to real CUDA compute work, which nothing here runs. If
+      # that changes, set it per program instead.
+      CUDA_DISABLE_PERF_BOOST = "1";
       __GLX_VENDOR_LIBRARY_NAME = "nvidia";
     };
 
