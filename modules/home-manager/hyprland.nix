@@ -779,7 +779,29 @@
             general = {
               lock_cmd = "pidof hyprlock || ${lib.getExe pkgs.hyprlock}";
               before_sleep_cmd = "${pkgs.systemd}/bin/loginctl lock-session";
-              after_sleep_cmd = "${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.dpms(\"on\")'";
+              # The GPU is back and the session active by the time hypridle
+              # hears of the wakeup (the nvidia system-sleep hook, see
+              # nixos/nvidia.nix), but the monitors re-link a moment later,
+              # and a DPMS request that lands before that is lost: the
+              # screens stayed dark after a test resume. Keep turning any
+              # that are off back on until all have stayed on for 2 s,
+              # giving up after 15 s.
+              after_sleep_cmd = toString (
+                pkgs.writeShellScript "hypridle-after-sleep" ''
+                  hyprctl=${pkgs.hyprland}/bin/hyprctl
+                  steady=0
+                  for _ in $(${pkgs.coreutils}/bin/seq 75); do
+                    if $hyprctl monitors | ${pkgs.gnugrep}/bin/grep -q 'dpmsStatus: 0'; then
+                      steady=0
+                      $hyprctl dispatch 'hl.dsp.dpms("on")' >/dev/null
+                    else
+                      steady=$((steady + 1))
+                      [ "$steady" -ge 10 ] && exit 0
+                    fi
+                    ${pkgs.coreutils}/bin/sleep 0.2
+                  done
+                ''
+              );
 
               # hold the suspend until hyprlock has the session, so waking up
               # shows the lock screen rather than a frame of the desktop first
