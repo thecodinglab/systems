@@ -111,6 +111,12 @@ in
   #   PKCE), registered without trading permissions; redirect URL
   #   https://kakeibo.ch/inbox/saxo/callback (kakeibo_saxo_app_key,
   #   kakeibo_saxo_app_secret, kakeibo_saxo_redirect_url)
+  # - the Enable Banking connection (Revolut): a PRODUCTION app restricted to
+  #   linked own accounts, with redirect URL
+  #   https://kakeibo.ch/inbox/enablebanking/callback (kakeibo_enablebanking_app_id,
+  #   kakeibo_enablebanking_redirect_url); its RSA key (kakeibo_enablebanking_private_key,
+  #   PEM) is a file of its own, since the env file is read line by line. The
+  #   self-signed certificate uploaded to Enable Banking expires 2036-12-04.
   # Edit them with `sops hosts/macmini/secrets.yaml`. They reach the server as
   # the env file below (KAKEIBO_*), never the Nix store; after changing them:
   # sudo launchctl kickstart -k system/org.nixos.kakeibo
@@ -119,6 +125,12 @@ in
   sops.secrets.kakeibo_saxo_app_key = { };
   sops.secrets.kakeibo_saxo_app_secret = { };
   sops.secrets.kakeibo_saxo_redirect_url = { };
+  sops.secrets.kakeibo_enablebanking_app_id = { };
+  sops.secrets.kakeibo_enablebanking_redirect_url = { };
+  sops.secrets.kakeibo_enablebanking_private_key = {
+    owner = "florian";
+    mode = "0400";
+  };
   sops.templates."kakeibo.env" = {
     owner = "florian";
     mode = "0400";
@@ -128,6 +140,9 @@ in
       KAKEIBO_SAXO_APP_KEY=${config.sops.placeholder.kakeibo_saxo_app_key}
       KAKEIBO_SAXO_APP_SECRET=${config.sops.placeholder.kakeibo_saxo_app_secret}
       KAKEIBO_SAXO_REDIRECT_URL=${config.sops.placeholder.kakeibo_saxo_redirect_url}
+      KAKEIBO_ENABLEBANKING_APP_ID=${config.sops.placeholder.kakeibo_enablebanking_app_id}
+      KAKEIBO_ENABLEBANKING_REDIRECT_URL=${config.sops.placeholder.kakeibo_enablebanking_redirect_url}
+      KAKEIBO_ENABLEBANKING_KEY_FILE=${config.sops.secrets.kakeibo_enablebanking_private_key.path}
     '';
   };
 
