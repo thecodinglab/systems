@@ -11,7 +11,8 @@ rec {
     "person.charly"
   ];
   nightMode = "input_boolean.night_mode";
-  # writes the evening digest (the Anthropic integration, set up in the UI)
+  # writes the evening digest and the dashboard greeting (the Anthropic
+  # integration, set up in the UI)
   aiTask = "ai_task.claude_ai_task";
   weather = "weather.meteoswiss";
   # the rest of the MeteoSwiss integration (custom_components/meteoswiss): the

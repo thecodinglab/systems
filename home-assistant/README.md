@@ -90,7 +90,9 @@ only with the theme's variables. It has two kinds:
 
 Nothing on the view appears or disappears when something is switched, so the
 page doesn't move; only alerts (storm, Roborock stuck, low batteries) add
-badges at the end of the header.
+badges at the end of the header. The greeting under the heading is written
+by Claude (`packages/greeting.nix`) whenever what it talks about changes, so
+it can be a line longer or shorter from one time to the next.
 
 - `www/loader.js` is loaded on every page through `frontend.extra_module_url`.
   Home Assistant serves `/local` with a month long cache, so the loader never

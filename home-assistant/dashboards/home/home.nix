@@ -226,28 +226,13 @@ let
       ];
     };
 
-  # always the same two sentences, so the page doesn't move when something is
-  # switched; which lights are on the tiles show
+  # written by Claude from the weather, the window and blinds, the wake-up
+  # light, ... (see packages/greeting.nix), the blinds and the wake-up light as
+  # plain sentences until there is a text; which lights are on the tiles show
   greeting = ''
-    {%- set h = now().hour -%}
-    # {{ 'Good night' if h < 5 else 'Good morning' if h < 12 else 'Good afternoon' if h < 18 else 'Good evening' }}
-    {%- set ns = namespace(open=0, wake=''') -%}
-    {%- for e in ${builtins.toJSON blinds.all} -%}
-      {%- if not is_state(e, 'closed') %}{% set ns.open = ns.open + 1 %}{% endif -%}
-    {%- endfor -%}
-    {%- if is_state('input_boolean.bedroom_wake_up_light', 'on') and is_state('input_boolean.bedroom_wake_up_skip_next', 'off') -%}
-      {%- for d in range(8) if not ns.wake -%}
-        {%- set day = now() + timedelta(days=d) -%}
-        {%- set name = day.strftime('%A') | lower -%}
-        {%- set t = states('input_datetime.bedroom_wake_up_' ~ name ~ '_time')[:5] -%}
-        {%- if is_state('input_boolean.bedroom_wake_up_' ~ name, 'on') and (d > 0 or t > now().strftime('%H:%M')) -%}
-          {%- set ns.wake = t ~ (' today' if d == 0 else ' tomorrow' if d == 1 else ' on ' ~ day.strftime('%A')) -%}
-        {%- endif -%}
-      {%- endfor -%}
-    {%- endif %}
+    # {{ state_attr('sensor.greeting_facts', 'heading') or 'Hello' }}
 
-    {{ 'The blinds are closed.' if ns.open == 0 else 'The blinds are open.' if ns.open == 4 else ns.open ~ ' of 4 blinds are open.' }}
-    {{ 'Wake-up light at ' ~ ns.wake ~ '.' if ns.wake else 'The next wake-up light is skipped.' if is_state('input_boolean.bedroom_wake_up_light', 'on') else 'The wake-up light is off.' }}
+    {{ state_attr('sensor.home_greeting', 'text') or state_attr('sensor.greeting_facts', 'plain') or ''' }}
   '';
 
   press = button: performAction "button.press" { target.entity_id = button; };
