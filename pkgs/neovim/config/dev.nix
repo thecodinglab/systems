@@ -13,6 +13,25 @@
     };
   };
 
+  # git and diagnostic signs come and go; a column that is always there
+  # keeps the text from shifting sideways when they do
+  opts.signcolumn = "yes";
+
+  # Diagnostics under the line the cursor is on, a dot in the sign column
+  # and an undercurl everywhere else; the worst one wins a shared line.
+  diagnostic.settings = {
+    severity_sort = true;
+    virtual_lines.current_line = true;
+    signs.text = lib.nixvim.mkRaw ''
+      {
+        [vim.diagnostic.severity.ERROR] = "●",
+        [vim.diagnostic.severity.WARN] = "●",
+        [vim.diagnostic.severity.INFO] = "●",
+        [vim.diagnostic.severity.HINT] = "·",
+      }
+    '';
+  };
+
   keymaps = [
     # toggle diagnostics
     {
@@ -75,7 +94,7 @@
                 vim.lsp.buf.format({ 
                   bufnr = args.buf,
                   async = false,
-                  timeout_ms = 150,
+                  timeout_ms = 500,
                 })
               end,
             })
@@ -292,6 +311,9 @@
 
       rust_analyzer.enable = true;
 
+      buf_ls.enable = true;
+      bashls.enable = true;
+
       sourcekit = {
         enable = true;
         package = if pkgs.stdenv.hostPlatform.isDarwin then null else pkgs.sourcekit-lsp;
@@ -322,19 +344,31 @@
       };
     };
 
+    # off until `:TSContext toggle`, so it loads then too
     treesitter-context = {
       enable = true;
       settings.enable = false;
+      lazyLoad.settings.cmd = "TSContext";
     };
 
     # provides default configs (cmd, filetypes, root markers) for `lsp.servers`
     lspconfig.enable = true;
 
-    gitsigns.enable = true;
-    neogit.enable = true;
+    # attaches to the buffers already open when it loads, so it can wait
+    # until the first screen is drawn
+    gitsigns = {
+      enable = true;
+      lazyLoad.settings.event = "DeferredUIEnter";
+    };
+    neogit = {
+      enable = true;
+      lazyLoad.settings.cmd = "Neogit";
+    };
 
-    trouble.enable = true;
-    fidget.enable = true;
+    fidget = {
+      enable = true;
+      lazyLoad.settings.event = "LspAttach";
+    };
 
     blink-cmp = {
       enable = true;
@@ -405,6 +439,11 @@
 
     colorizer = {
       enable = true;
+      # attaches only to buffers opened after it loads
+      lazyLoad.settings.event = [
+        "BufReadPre"
+        "BufNewFile"
+      ];
       settings = {
         user_default_options = {
           names = false;

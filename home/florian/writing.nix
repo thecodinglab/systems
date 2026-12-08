@@ -39,8 +39,33 @@ in
 
           plugins.obsidian = {
             enable = true;
+            lazyLoad.settings = {
+              ft = "markdown";
+              cmd = "Obsidian";
+            };
             settings = {
               legacy_commands = false;
+
+              # keep the colours the colorscheme gives these groups instead
+              # of obsidian's own palette
+              ui.hl_groups =
+                lib.genAttrs
+                  [
+                    "ObsidianTodo"
+                    "ObsidianDone"
+                    "ObsidianRightArrow"
+                    "ObsidianTilde"
+                    "ObsidianImportant"
+                    "ObsidianBullet"
+                    "ObsidianRefText"
+                    "ObsidianExtLinkIcon"
+                    "ObsidianTag"
+                    "ObsidianBlockID"
+                    "ObsidianHighlightText"
+                  ]
+                  (_: {
+                    default = true;
+                  });
 
               workspaces = [
                 {

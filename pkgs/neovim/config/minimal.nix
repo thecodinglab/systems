@@ -2,6 +2,24 @@
 {
   extraPackages = [ pkgs.ripgrep ];
 
+  # Startup: byte-compiled lua behind neovim's module cache, the plugins
+  # that are always there merged into one pack, and every plugin that is
+  # only wanted now and then loaded by lz.n on first use (see `lazyLoad`).
+  luaLoader.enable = true;
+  performance = {
+    byteCompileLua = {
+      enable = true;
+      plugins = true;
+      nvimRuntime = true;
+      luaLib = true;
+    };
+    combinePlugins = {
+      enable = true;
+      # finds its compiled fuzzy matcher relative to its own directory
+      standalonePlugins = [ "blink.cmp" ];
+    };
+  };
+
   globals = {
     mapleader = " ";
     maplocalleader = " ";
@@ -40,6 +58,14 @@
     # other
     showmode = false;
     termguicolors = true;
+
+    # one border for every float: hover, signature help, completion, fzf
+    winborder = "rounded";
+
+    # nothing below the last line, whatever the background
+    fillchars = {
+      eob = " ";
+    };
 
     mouse = "";
     shortmess = "IF";
@@ -182,7 +208,7 @@
   # a colorscheme of its own: neovim reloads the loaded colorscheme whenever
   # 'background' changes, so it takes the light or the dark half from the
   # background detected above, and again when the terminal reports another.
-  extraFiles."colors/system.lua".text = ''
+  extraFiles."lua/system/palette.lua".text = ''
     local palettes = vim.json.decode([[${
       builtins.toJSON (
         lib.mapAttrs (_: lib.mapAttrs (_: hex: "#${hex}")) (
@@ -195,8 +221,16 @@
         lib.mapAttrs (_: hex: "#${hex}") (import ../../../modules/home-manager/theme/palette.nix).selection
       )
     }]])
-    local appearance = palettes[vim.o.background] and vim.o.background or "dark"
-    local p = palettes[appearance]
+
+    -- the half of the palette for the current 'background'
+    return function()
+      local appearance = palettes[vim.o.background] and vim.o.background or "dark"
+      return palettes[appearance], selections[appearance]
+    end
+  '';
+
+  extraFiles."colors/system.lua".text = ''
+    local p, selection = require("system.palette")()
 
     vim.cmd.highlight("clear")
     vim.g.colors_name = "system"
@@ -242,13 +276,13 @@
       SignColumn = { fg = dim },
       FoldColumn = { fg = dim },
       Folded = { fg = dim, bg = raised },
-      EndOfBuffer = { fg = ground },
+      EndOfBuffer = { link = "NonText" },
       NonText = { fg = dim },
       Whitespace = { fg = rule },
       SpecialKey = { fg = dim },
       Conceal = { fg = dim },
 
-      Visual = { bg = selections[appearance] },
+      Visual = { bg = selection },
       VisualNOS = { link = "Visual" },
       -- found text is a signal, so it is the one ground laid in a hue
       Search = { fg = ground, bg = amber },
@@ -398,12 +432,25 @@
       FzfLuaBufFlagAlt = { fg = dim },
       FzfLuaTabTitle = { fg = strong, bold = true },
       FzfLuaTabMarker = { fg = strong, bold = true },
+
+      -- obsidian.nvim brings a palette of its own; the writing setup tells
+      -- it to keep these (`default = true` in its hl_groups)
+      ObsidianTodo = { fg = strong, bold = true },
+      ObsidianDone = { fg = green, bold = true },
+      ObsidianRightArrow = { fg = amber, bold = true },
+      ObsidianTilde = { fg = dim, bold = true },
+      ObsidianImportant = { fg = orange, bold = true },
+      ObsidianBullet = { fg = dim, bold = true },
+      ObsidianRefText = { fg = blue, underline = true },
+      ObsidianExtLinkIcon = { fg = blue },
+      ObsidianTag = { fg = cyan, italic = true },
+      ObsidianBlockID = { fg = dim, italic = true },
+      ObsidianHighlightText = { bg = mix(ground, amber, 0.25) },
     }
 
     -- let the terminal's translucency show through the editor
     if vim.env.TERMINAL_BACKGROUND_TRANSPARENT == "1" then
       groups.Normal.bg = nil
-      groups.EndOfBuffer.fg = nil
     end
 
     for name, spec in pairs(groups) do
@@ -420,7 +467,52 @@
   '';
   colorscheme = "system";
 
+  # The status line reads as the tmux one does: no blocks, the mode named in
+  # the strong ink, or in a hue while it is anything but normal, the branch
+  # in the grey and the file in the ink. lualine loads themes with dofile,
+  # so it takes the other half when 'background' changes.
+  extraFiles."lua/lualine/themes/system.lua".text = ''
+    local p = require("system.palette")()
+    local raised, dim, ink, strong = p.base01, p.base03, p.base05, p.base06
+
+    local function mode(fg)
+      return {
+        a = { fg = fg, bg = raised, gui = "bold" },
+        b = { fg = dim, bg = raised },
+        c = { fg = ink, bg = raised },
+      }
+    end
+
+    return {
+      normal = mode(strong),
+      command = mode(strong),
+      insert = mode(p.base0D),
+      visual = mode(p.base0E),
+      replace = mode(p.base0A),
+      terminal = mode(p.base0C),
+      inactive = {
+        a = { fg = dim, bg = raised },
+        b = { fg = dim, bg = raised },
+        c = { fg = dim, bg = raised },
+      },
+    }
+  '';
+
   extraConfigLua = ''
+    -- fzf-lua loads on first use; whatever asks vim.ui.select before then
+    -- loads it, and it puts its own vim.ui.select in place of this one
+    do
+      local builtin = vim.ui.select
+      local function select(...)
+        require("lz.n").trigger_load("fzf-lua")
+        if vim.ui.select == select then
+          vim.ui.select = builtin
+        end
+        return vim.ui.select(...)
+      end
+      vim.ui.select = select
+    end
+
     -- tmux-navigator only knows tmux; inside devtools move to the devtools pane
     -- next to the editor once there is no split left in that direction
     if vim.env.DEVTOOLS_PANE ~= nil and vim.env.TMUX == nil then
@@ -477,7 +569,7 @@
       settings = {
         options = {
           icons_enabled = false;
-          theme = "auto";
+          theme = "system";
           # square boxes instead of angled powerline separators
           component_separators = "";
           section_separators = "";
@@ -502,9 +594,15 @@
       };
     };
 
+    lz-n.enable = true;
+
     fzf-lua = {
       enable = true;
-      settings.ui_select = { };
+      # raw, because nixvim drops an empty attrset and fzf-lua would then
+      # never register itself as vim.ui.select
+      settings.ui_select = lib.nixvim.mkRaw "{}";
+      # it takes over vim.ui.select once loaded, see extraConfigLua
+      lazyLoad.settings.cmd = "FzfLua";
     };
 
     oil = {
@@ -516,7 +614,14 @@
     };
 
     nvim-surround.enable = true;
-    undotree.enable = true;
+    undotree = {
+      enable = true;
+      lazyLoad.settings.cmd = [
+        "UndotreeToggle"
+        "UndotreeShow"
+        "UndotreeFocus"
+      ];
+    };
 
     tmux-navigator = {
       enable = true;
