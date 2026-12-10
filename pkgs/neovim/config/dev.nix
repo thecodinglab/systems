@@ -44,6 +44,21 @@
       '';
     }
 
+    # toggle what is drawn inline: the diagnostic lines and the inlay type
+    # hints go together, signs and undercurls stay
+    {
+      key = "<leader>i";
+      mode = [ "n" ];
+      action = lib.nixvim.mkRaw ''
+        function ()
+          local show = not vim.diagnostic.config().virtual_lines
+          vim.diagnostic.config({ virtual_lines = show and { current_line = true } or false })
+          vim.lsp.inlay_hint.enable(show)
+        end
+      '';
+      options.desc = "Toggle inline diagnostics and inlay hints";
+    }
+
     # lsp
     {
       key = "gd";
