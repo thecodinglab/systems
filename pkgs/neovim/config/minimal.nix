@@ -36,6 +36,8 @@
     # line handling
     number = true;
     relativenumber = true;
+    # the cursor in the middle; in file windows all the way to the first
+    # and last line, see lua/system/centered.lua
     scrolloff = 999;
     sidescrolloff = 8;
     wrap = false;
@@ -498,7 +500,222 @@
     }
   '';
 
+  extraFiles."lua/system/centered.lua".text = ''
+    -- Keeps the cursor on the middle row of the window, at the top and bottom of
+    -- the file as well. 'scrolloff' centres it everywhere else, but it cannot
+    -- scroll above the first line or past the last one, and a `zz` after every
+    -- move draws a frame before it corrects it. Here the view is set before
+    -- neovim redraws, so every frame it draws has the cursor in the middle.
+    -- Blank virtual lines above the first line give the top of the file
+    -- something to scroll into; below the last line neovim scrolls by itself.
+    local api = vim.api
+    local ns = api.nvim_create_namespace("system.centered")
+    local group = api.nvim_create_augroup("system.centered", { clear = true })
+
+    -- files only, in windows of their own; a file browser, a picker or a
+    -- terminal keeps the global 'scrolloff'
+    local function managed(win)
+      if not api.nvim_win_is_valid(win) or api.nvim_win_get_config(win).relative ~= "" then
+        return false
+      end
+      return vim.bo[api.nvim_win_get_buf(win)].buftype == "" and not vim.wo[win].diff
+    end
+
+    -- A blank virtual line above line 1 for every screen line, enough for any
+    -- window the buffer is shown in. When lines are added above line 1 the mark
+    -- moves down with them, and back up it goes.
+    local function pad(buf)
+      local lines = vim.o.lines
+      local mark = api.nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })[1]
+      if mark and mark[2] == 0 and #mark[4].virt_lines == lines then
+        return
+      end
+      local blank = {}
+      for i = 1, lines do
+        blank[i] = { { "", "" } }
+      end
+      api.nvim_buf_set_extmark(buf, ns, 0, 0, {
+        id = mark and mark[1] or nil,
+        virt_lines = blank,
+        virt_lines_above = true,
+        right_gravity = false,
+        undo_restore = false,
+      })
+    end
+
+    -- screen lines of the virtual and filler lines above `lnum`
+    local function fill(win, lnum)
+      return api.nvim_win_text_height(win, { start_row = lnum - 1, end_row = lnum - 1, end_vcol = 0 }).fill
+    end
+
+    -- screen lines of the text from `first` to `last`, without the filler above
+    local function text(win, first, last)
+      return api.nvim_win_text_height(win, { start_row = first - 1, end_row = last - 1 }).all - fill(win, first)
+    end
+
+    -- the view that puts the cursor on the middle row
+    local function view(win)
+      local cursor = vim.fn.winsaveview()
+      local lnum = cursor.lnum
+      local folded = vim.fn.foldclosed(lnum) ~= -1
+      if folded then
+        lnum = vim.fn.foldclosed(lnum)
+      end
+      local wrap = vim.wo[win].wrap
+
+      -- the screen lines wanted above the cursor, less those of its own line
+      -- when that wraps
+      local need = math.ceil(vim.fn.winheight(win) / 2) - 1
+      if wrap and not folded then
+        local upto = api.nvim_win_text_height(win, {
+          start_row = lnum - 1,
+          end_row = lnum - 1,
+          end_vcol = vim.fn.virtcol("."),
+        })
+        need = need - (upto.all - upto.fill - 1)
+      end
+
+      -- walk up from the cursor's line until that many are above it; a wrapped
+      -- line that does not fit whole is shown from one of its screen lines on
+      local topline, topfill, skip = lnum, 0, math.max(0, -need)
+      while need > 0 do
+        local above = fill(win, topline)
+        if need <= above or topline == 1 then
+          topfill = math.min(need, above)
+          break
+        end
+        need = need - above
+        local prev = topline - 1
+        if vim.fn.foldclosed(prev) ~= -1 then
+          prev = vim.fn.foldclosed(prev)
+        end
+        local rows = text(win, prev, topline - 1)
+        topline = prev
+        if rows > need then
+          skip = rows - need
+          break
+        end
+        need = need - rows
+      end
+
+      local skipcol = 0
+      if skip > 0 and wrap then
+        local width = vim.fn.winwidth(win) - vim.fn.getwininfo(win)[1].textoff
+        skipcol = width + (skip - 1) * (width - vim.fn.strdisplaywidth(vim.o.showbreak))
+      end
+      return cursor, topline, topfill, skipcol
+    end
+
+    local function center(win, redrawing)
+      if not managed(win) then
+        return
+      end
+      api.nvim_win_call(win, function()
+        if not redrawing then
+          pad(api.nvim_win_get_buf(win))
+          if api.nvim_get_option_value("scrolloff", { scope = "local", win = win }) ~= 0 then
+            vim.wo[win].scrolloff = 0
+          end
+          if not vim.wo[win].smoothscroll then
+            vim.wo[win].smoothscroll = true
+          end
+        end
+        local current, topline, topfill, skipcol = view(win)
+        if current.topline ~= topline or current.topfill ~= topfill or current.skipcol ~= skipcol then
+          vim.fn.winrestview({ topline = topline, topfill = topfill, skipcol = skipcol })
+        end
+      end)
+    end
+
+    local function center_current()
+      center(api.nvim_get_current_win())
+    end
+
+    -- These all come before the redraw.
+    api.nvim_create_autocmd({
+      "BufWinEnter",
+      "WinEnter",
+      "CursorMoved",
+      "CursorMovedI",
+      "TextChanged",
+      "TextChangedI",
+    }, {
+      group = group,
+      callback = center_current,
+    })
+
+    -- Scrolling without moving the cursor (zt, zb, ...) would take it off the
+    -- middle row, so the view goes back to it.
+    api.nvim_create_autocmd("WinScrolled", {
+      group = group,
+      callback = function()
+        for id in pairs(vim.v.event) do
+          local win = tonumber(id)
+          if win then
+            center(win)
+          end
+        end
+      end,
+    })
+
+    api.nvim_create_autocmd({ "WinResized", "VimResized" }, {
+      group = group,
+      callback = function()
+        for _, win in ipairs(api.nvim_tabpage_list_wins(0)) do
+          center(win)
+        end
+      end,
+    })
+
+    api.nvim_create_autocmd("BufWinEnter", {
+      group = group,
+      callback = function()
+        local win = api.nvim_get_current_win()
+        if not managed(win) then
+          vim.wo[win].scrolloff = -1
+        end
+      end,
+    })
+
+    -- Handlers that run after the ones above can still add or take away
+    -- virtual lines above the cursor: the diagnostics under the line just left
+    -- go once the cursor is off it. Right before drawing, the view is checked
+    -- once more; it is nearly always right already and left alone.
+    api.nvim_set_decoration_provider(ns, {
+      on_start = function()
+        center(api.nvim_get_current_win(), true)
+      end,
+    })
+
+    -- Incremental search shows its matches with the window's 'scrolloff', so
+    -- while a search is typed it centres them again.
+    api.nvim_create_autocmd("CmdlineEnter", {
+      group = group,
+      pattern = { "/", "?" },
+      callback = function()
+        if managed(api.nvim_get_current_win()) then
+          vim.wo.scrolloff = 999
+        end
+      end,
+    })
+    api.nvim_create_autocmd("CmdlineLeave", {
+      group = group,
+      pattern = { "/", "?" },
+      callback = function()
+        if managed(api.nvim_get_current_win()) then
+          vim.wo.scrolloff = 0
+        end
+      end,
+    })
+
+    -- with the cursor held in the middle, scrolling a line is moving a line
+    vim.keymap.set({ "n", "x" }, "<C-e>", "j")
+    vim.keymap.set({ "n", "x" }, "<C-y>", "k")
+  '';
+
   extraConfigLua = ''
+    require("system.centered")
+
     -- fzf-lua loads on first use; whatever asks vim.ui.select before then
     -- loads it, and it puts its own vim.ui.select in place of this one
     do
